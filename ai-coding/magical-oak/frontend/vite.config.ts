@@ -6,5 +6,19 @@ export default defineConfig({
   server: {
     host: true,
     port: 8003,
+    proxy: {
+      "/viewer/files": {
+        target: "http://localhost:8002",
+        changeOrigin: true,
+      },
+      "/viewer/list": {
+        target: "http://localhost:8002",
+        changeOrigin: true,
+      },
+      "/viewer/prepare": {
+        target: "http://localhost:8002",
+        changeOrigin: true,
+      },
+    },
   },
 });

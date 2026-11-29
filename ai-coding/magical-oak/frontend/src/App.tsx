@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Routes, Route, Link, useLocation } from "react-router-dom";
+import { ViewerSelector } from "./ViewerSelector";
+import { TranscriptionViewer } from "./TranscriptionViewer";
 
 type StreamEvent = {
   type: "transcript";
@@ -59,6 +62,27 @@ const WS_BASE =
 const randomId = () => Math.random().toString(36).slice(2);
 
 export default function App() {
+  const location = useLocation();
+  return (
+    <div className="app">
+      <nav className="app__nav">
+        <Link to="/" className={`app__nav-link ${location.pathname === "/" ? "app__nav-link--active" : ""}`}>
+          Live Streams
+        </Link>
+        <Link to="/viewer" className={`app__nav-link ${location.pathname.startsWith("/viewer") ? "app__nav-link--active" : ""}`}>
+          Transcription Viewer
+        </Link>
+      </nav>
+      <Routes>
+        <Route path="/" element={<LiveView />} />
+        <Route path="/viewer" element={<ViewerSelector />} />
+        <Route path="/viewer/:id" element={<TranscriptionViewer />} />
+      </Routes>
+    </div>
+  );
+}
+
+function LiveView() {
   const [messages, setMessages] = useState<Record<string, StreamMessage[]>>({
     remote: [],
     local: [],
@@ -212,7 +236,7 @@ export default function App() {
   }, [demo, status]);
 
   return (
-    <div className="app">
+    <>
       <header className="app__header">
         <div>
           <p className="app__eyebrow">Magical Oak</p>
@@ -250,7 +274,7 @@ export default function App() {
           />
         ))}
       </main>
-    </div>
+    </>
   );
 }
 
