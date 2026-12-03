@@ -1,7 +1,8 @@
+<!-- Synced with commit: 8723852 + uncommitted -->
 # Magical Oak - Specification
 
 ## Overview
-Magical Oak is a macOS-focused application for real-time, bidirectional speech translation. It listens to two simultaneous audio sources (remote audio from an app like Zoom and the local microphone), transcribes each stream with Whisper, translates in both directions (DE->EN and EN->DE), and renders two live, scrollable text streams on screen. The goal is to enable natural live conversations with minimal delay, while keeping the UI simple and always up to date.
+Magical Oak is a macOS-focused application for real-time, bidirectional speech translation and offline transcription review. It listens to two simultaneous audio sources (remote audio from an app like Zoom and the local microphone), transcribes each stream with Whisper, translates in both directions (DE->EN and EN->DE), and renders two live, scrollable text streams on screen. The goal is to enable natural live conversations with minimal delay, while keeping the UI simple and always up to date.
 
 ## Goals
 - Capture two concurrent audio streams and process them in parallel.
@@ -11,9 +12,18 @@ Magical Oak is a macOS-focused application for real-time, bidirectional speech t
 - Support optional speaker diarization labels on transcripts.
 
 ## Primary Use Cases
+
+### Live Translation
 - Listen to a German speaker while seeing live English translation.
 - Speak English while seeing a live German translation of your speech.
 - Use a virtual audio device (Soundflower/BlackHole) to capture app audio.
+
+### Offline Transcription Viewer
+- Transcribe a recorded meeting (MP3/WAV/etc.) with Whisper (large-v3 for Serbian).
+- Review transcription with waveform player — click segments to seek, auto-follow playback.
+- Normalize ASR errors using local LLMs (fix misheard words, grammar).
+- Annotate key topics, decisions, and action items using LLM-based Markdown highlighting.
+- Export annotated transcript as Markdown.
 
 ## Functional Requirements
 ### Audio Input
@@ -64,7 +74,7 @@ Magical Oak is a macOS-focused application for real-time, bidirectional speech t
 ## Out of Scope (Initial Version)
 - Native desktop UI (Electron/Swift).
 - Automatic device discovery and OS-level audio routing.
-- Persistent storage or full conversation export.
+- In-browser text editing of transcription segments (planned).
 
 ## Acceptance Criteria
 - Two audio streams are processed concurrently.
