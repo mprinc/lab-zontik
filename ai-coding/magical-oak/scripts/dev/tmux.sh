@@ -35,7 +35,7 @@ tmux select-pane -t $SESSION:grid.4 -T "MISC"
 # Python service
 tmux send-keys -t "$SESSION:grid.1" "cd $FOLDER_PYTHON" C-m
 tmux send-keys -t "$SESSION:grid.1" "source .venv-3.13.11/bin/activate" C-m
-tmux send-keys -t "$SESSION:grid.1" "uvicorn app.main:app --host 0.0.0.0 --port 8002 --reload" C-m
+tmux send-keys -t "$SESSION:grid.1" "uvicorn app.main:app --host 0.0.0.0 --port 8102 --reload" C-m
 
 # API service
 tmux send-keys -t "$SESSION:grid.2" "cd $FOLDER_API" C-m

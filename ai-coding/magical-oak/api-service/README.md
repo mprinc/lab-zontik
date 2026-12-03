@@ -11,15 +11,15 @@ npm run dev
 ## Run (Docker)
 ```bash
 docker build -t magical-oak-api .
-docker run -p 8001:8001 \
+docker run -p 8101:8101 \
   -e PY_WS_URL=ws://host.docker.internal:8002/ws/transcribe \
   -e OPENAI_API_KEY=your_key \
   magical-oak-api
 ```
 
 ## Environment
-- `PORT` (default: 8001)
-- `PY_WS_URL` (default: ws://localhost:8002/ws/transcribe)
+- `PORT` (default: 8101)
+- `PY_WS_URL` (default: ws://localhost:8102/ws/transcribe)
 - `OPENAI_API_KEY` (optional)
 - `OPENAI_MODEL` (default: gpt-4o-mini)
 

@@ -14,7 +14,7 @@ pip install -r requirements.txt
 cp .env.example .env
 set -a; source .env; set +a
 
-uvicorn app.main:app --host 0.0.0.0 --port 8002
+uvicorn app.main:app --host 0.0.0.0 --port 8102
 ```
 
 ## Run (Docker)
@@ -27,7 +27,7 @@ create and set `HF_TOKEN` in your shell before building/running.
 export HF_TOKEN=<your_huggingface_token_here>
 # build and run
 docker build -t magical-oak-whisper .
-docker run -p 8002:8002 \
+docker run -p 8102:8102 \
   -e WHISPER_MODEL=small \
   -e WHISPER_DEVICE=cpu \
   -e WHISPER_COMPUTE=int8 \
@@ -66,7 +66,7 @@ pip install pyannote.audio
 ## Available models
 
 ```bash
-curl http://localhost:8002/models
+curl http://localhost:8102/models
 ```
 
 Returns all Whisper models with size, parameters, relative speed, and whether each is currently loaded in memory:
@@ -87,12 +87,12 @@ Models are loaded lazily on first use and cached. Pass `"model": "<name>"` in `/
 
 ```bash
 # pre-load a known model (avoids waiting on first transcribe call)
-curl -X POST http://localhost:8002/models/load \
+curl -X POST http://localhost:8102/models/load \
   -H 'Content-Type: application/json' \
   -d '{"model": "large-v3"}'
 
 # load a custom HuggingFace model
-curl -X POST http://localhost:8002/models/load \
+curl -X POST http://localhost:8102/models/load \
   -H 'Content-Type: application/json' \
   -d '{"model": "Systran/faster-whisper-large-v3"}'
 ```
@@ -102,7 +102,7 @@ Once loaded, the model appears in `GET /models` and can be used in `/transcribe`
 ## Health check
 
 ```bash
-curl http://localhost:8002/health
+curl http://localhost:8102/health
 ```
 
 
@@ -137,7 +137,7 @@ import websockets
 audio = pathlib.Path("/tmp/voice.pcm").read_bytes()
 
 async def main():
-    async with websockets.connect("ws://localhost:8002/ws/transcribe") as ws:
+    async with websockets.connect("ws://localhost:8102/ws/transcribe") as ws:
         await ws.send(json.dumps({
             "type": "start",
             "streamId": "local",
@@ -165,7 +165,7 @@ import json
 import websockets
 
 async def main():
-    async with websockets.connect("ws://localhost:8002/ws/transcribe") as ws:
+    async with websockets.connect("ws://localhost:8102/ws/transcribe") as ws:
         await ws.send(json.dumps({"type": "start", "streamId": "local"}))
         await ws.send(json.dumps({"type": "text", "text": "hello from client"}))
         print(await ws.recv())
@@ -195,27 +195,27 @@ Transcribe an audio file (MP3, WAV, FLAC, OGG, etc.) and get text back as JSON o
 
 ```bash
 # text only
-curl -X POST http://localhost:8002/transcribe \
+curl -X POST http://localhost:8102/transcribe \
   -H 'Content-Type: application/json' \
   -d '{"file_path": "/tmp/meeting.mp3", "language": "sr"}'
 
 # sentence timestamps, save to /tmp/meeting.json
-curl -X POST http://localhost:8002/transcribe \
+curl -X POST http://localhost:8102/transcribe \
   -H 'Content-Type: application/json' \
   -d '{"file_path": "/tmp/meeting.mp3", "language": "sr", "timestamps": "sentences", "output": "file"}'
 
 # word-level timestamps
-curl -X POST http://localhost:8002/transcribe \
+curl -X POST http://localhost:8102/transcribe \
   -H 'Content-Type: application/json' \
   -d '{"file_path": "/tmp/meeting.mp3", "language": "sr", "timestamps": "words"}'
 
 # extract only 30s-90s of the file
-curl -X POST http://localhost:8002/transcribe \
+curl -X POST http://localhost:8102/transcribe \
   -H 'Content-Type: application/json' \
   -d '{"file_path": "/tmp/meeting.mp3", "language": "sr", "timestamps": "sentences", "start_sec": 30, "end_sec": 90}'
 
 # streaming with progress (NDJSON, one event per line)
-curl -N -X POST http://localhost:8002/transcribe \
+curl -N -X POST http://localhost:8102/transcribe \
   -H 'Content-Type: application/json' \
   -d '{"file_path": "/tmp/meeting.mp3", "language": "sr", "timestamps": "sentences", "output": "stream"}'
 ```
@@ -262,13 +262,13 @@ Instead of pushing audio from a client, the service can capture audio from a loc
 
 ### 1) List devices
 ```bash
-curl http://localhost:8002/devices
+curl http://localhost:8102/devices
 ```
 
 ### 2) Start listening (API)
 Pick a device `index` from `/devices` (or use a device name), then:
 ```bash
-curl -X POST http://localhost:8002/listen/start   -H 'Content-Type: application/json'   -d '{
+curl -X POST http://localhost:8102/listen/start   -H 'Content-Type: application/json'   -d '{
     "device": 2,
     "sampleRate": 16000,
     "channels": 1,
@@ -285,7 +285,7 @@ import asyncio
 import websockets
 
 async def main():
-    async with websockets.connect("ws://localhost:8002/ws/listen") as ws:
+    async with websockets.connect("ws://localhost:8102/ws/listen") as ws:
         while True:
             print(await ws.recv())
 
@@ -295,11 +295,11 @@ PYCODE
 
 ### 4) Stop listening
 ```bash
-curl -X POST http://localhost:8002/listen/stop
+curl -X POST http://localhost:8102/listen/stop
 ```
 
 ## WebSocket Protocol
-Connect to `ws://localhost:8002/ws/transcribe`.
+Connect to `ws://localhost:8102/ws/transcribe`.
 
 ### Start
 ```json

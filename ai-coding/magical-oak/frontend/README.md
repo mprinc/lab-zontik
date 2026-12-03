@@ -11,13 +11,13 @@ npm run dev
 ## Run (Docker)
 ```bash
 docker build -t magical-oak-frontend .
-docker run -p 8004:80 magical-oak-frontend
+docker run -p 8104:80 magical-oak-frontend
 ```
 
 ## Environment
 Set these at build time if you want a non-default API target:
-- `VITE_API_BASE_URL` (default: http://localhost:8001)
-- `VITE_API_WS_URL` (default: ws://localhost:8001)
+- `VITE_API_BASE_URL` (default: http://localhost:8101)
+- `VITE_API_WS_URL` (default: ws://localhost:8101)
 
 ## Behavior
 - The app creates two sessions (remote/local) on load.

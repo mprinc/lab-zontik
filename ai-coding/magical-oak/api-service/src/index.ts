@@ -6,8 +6,8 @@ import OpenAI from "openai";
 import WebSocket from "ws";
 
 const config = {
-  port: Number(process.env.PORT ?? 8001),
-  pythonWsUrl: process.env.PY_WS_URL ?? "ws://localhost:8002/ws/transcribe",
+  port: Number(process.env.PORT ?? 8101),
+  pythonWsUrl: process.env.PY_WS_URL ?? "ws://localhost:8102/ws/transcribe",
   openAiKey: process.env.OPENAI_API_KEY ?? "",
   openAiModel: process.env.OPENAI_MODEL ?? "gpt-4o-mini",
 };

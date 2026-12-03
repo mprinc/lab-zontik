@@ -55,9 +55,9 @@ const STREAMS: StreamConfig[] = [
 ];
 
 const API_BASE =
-  import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8001";
+  import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8101";
 const WS_BASE =
-  import.meta.env.VITE_API_WS_URL ?? "ws://localhost:8001";
+  import.meta.env.VITE_API_WS_URL ?? "ws://localhost:8101";
 
 const randomId = () => Math.random().toString(36).slice(2);
 

@@ -5,18 +5,18 @@ export default defineConfig({
   plugins: [react()],
   server: {
     host: true,
-    port: 8003,
+    port: 8103,
     proxy: {
       "/viewer/files": {
-        target: "http://localhost:8002",
+        target: "http://localhost:8102",
         changeOrigin: true,
       },
       "/viewer/list": {
-        target: "http://localhost:8002",
+        target: "http://localhost:8102",
         changeOrigin: true,
       },
       "/viewer/prepare": {
-        target: "http://localhost:8002",
+        target: "http://localhost:8102",
         changeOrigin: true,
       },
     },

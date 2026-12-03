@@ -39,12 +39,12 @@ pip install -r requirements.txt
 
 ### 3) Run
 ```bash
-uvicorn app.main:app --host 0.0.0.0 --port 8002
+uvicorn app.main:app --host 0.0.0.0 --port 8102
 ```
 
 ### 4) Verify
 ```bash
-curl http://localhost:8002/health
+curl http://localhost:8102/health
 ```
 
 ## Option B — Conda / Miniforge
@@ -64,8 +64,8 @@ pip install -r requirements.txt
 
 ### 3) Run + verify
 ```bash
-uvicorn app.main:app --host 0.0.0.0 --port 8002
-curl http://localhost:8002/health
+uvicorn app.main:app --host 0.0.0.0 --port 8102
+curl http://localhost:8102/health
 ```
 
 ## Optional .env

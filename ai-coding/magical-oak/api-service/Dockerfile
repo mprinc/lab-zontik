@@ -11,6 +11,6 @@ COPY src ./src
 
 RUN npm run build
 
-EXPOSE 8001
+EXPOSE 8101
 
 CMD ["node", "dist/index.js"]

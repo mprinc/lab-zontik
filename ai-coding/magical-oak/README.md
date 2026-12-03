@@ -16,7 +16,7 @@ Real-time, bidirectional speech translation for macOS with two concurrent audio 
 # Terminal 1
 cd python-service
 pip install -r requirements.txt
-uvicorn app.main:app --host 0.0.0.0 --port 8002
+uvicorn app.main:app --host 0.0.0.0 --port 8102
 
 # Terminal 2
 cd ../api-service
@@ -38,14 +38,14 @@ cd ../frontend && docker build -t magical-oak-frontend .
 
 # Run
 
-docker run -p 8002:8002 magical-oak-whisper
+docker run -p 8102:8102 magical-oak-whisper
 
-docker run -p 8001:8001 \
+docker run -p 8101:8101 \
   -e PY_WS_URL=ws://host.docker.internal:8002/ws/transcribe \
   -e OPENAI_API_KEY=your_key \
   magical-oak-api
 
-docker run -p 8004:80 magical-oak-frontend
+docker run -p 8104:80 magical-oak-frontend
 ```
 
 ## Notes
