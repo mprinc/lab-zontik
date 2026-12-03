@@ -6,6 +6,7 @@ import { SegmentList } from "./SegmentList";
 type Segment = {
   id: string;
   text: string;
+  normalized_text?: string;
   annotated_text?: string;
   start: number;
   end: number;
@@ -66,6 +67,25 @@ export function TranscriptionViewer() {
     [handleTimeUpdate]
   );
 
+  const copyAllAsMarkdown = useCallback(() => {
+    if (!manifest) return;
+    const fmt = (sec: number) => {
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = Math.floor(sec % 60);
+      if (h > 0) return `${h}:${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
+      return `${m}:${s.toString().padStart(2, "0")}`;
+    };
+    const name = manifest.source.split("/").pop() ?? "Transcription";
+    const lines = manifest.segments.map((seg) => {
+      const time = `${fmt(seg.start)} - ${fmt(seg.end)}`;
+      const text = seg.annotated_text || seg.text;
+      return `**${time}** ${text}`;
+    });
+    const md = `# ${name}\n\n${lines.join("\n\n")}`;
+    navigator.clipboard.writeText(md);
+  }, [manifest]);
+
   if (error) {
     return (
       <div className="viewer">
@@ -90,7 +110,12 @@ export function TranscriptionViewer() {
       <header className="viewer__header">
         <div>
           <Link to="/viewer" className="viewer__back">Back</Link>
-          <h2 className="viewer__title">{fileName}</h2>
+          <h2 className="viewer__title">
+            {fileName}
+            <button className="viewer__copy-all" onClick={copyAllAsMarkdown} title="Copy all as Markdown">
+              📋 MD
+            </button>
+          </h2>
           <div className="viewer__meta">
             <span>{manifest.language.toUpperCase()}</span>
             <span>{manifest.model}</span>

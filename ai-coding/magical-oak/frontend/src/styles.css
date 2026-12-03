@@ -267,9 +267,6 @@ h1 {
 /* Transcription Viewer */
 .viewer {
   padding: 0 4px;
-  display: flex;
-  flex-direction: column;
-  height: calc(100vh - 100px);
 }
 
 .viewer__loading,
@@ -298,6 +295,25 @@ h1 {
   font-weight: 600;
 }
 
+.viewer__copy-all {
+  margin-left: 12px;
+  padding: 3px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: rgba(148, 163, 184, 0.08);
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 12px;
+  font-family: inherit;
+  vertical-align: middle;
+}
+
+.viewer__copy-all:hover {
+  background: rgba(249, 115, 22, 0.15);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
 .viewer__meta {
   display: flex;
   gap: 16px;
@@ -307,11 +323,25 @@ h1 {
 
 /* Waveform Player */
 .waveform-player {
+  position: sticky;
+  top: 0;
+  z-index: 10;
   margin-bottom: 8px;
   border-radius: 10px;
-  background: var(--panel);
+  background: var(--bg);
   border: 1px solid var(--border);
   overflow: hidden;
+  transition: height 0.2s;
+}
+
+.waveform-player--compact {
+  border-radius: 0;
+  border-left: none;
+  border-right: none;
+}
+
+.waveform-player--compact .waveform-player__wave {
+  padding: 0 8px;
 }
 
 .waveform-player__controls {
@@ -379,8 +409,6 @@ h1 {
 
 /* Segment List */
 .segment-list {
-  flex: 1;
-  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 1px;
@@ -445,8 +473,21 @@ h1 {
 }
 
 .segment-list__text {
-  font-size: 15px;
+  font-size: 18px;
   line-height: 1.5;
+}
+
+.segment-list__original {
+  font-size: 11px;
+  color: var(--muted);
+  opacity: 0.5;
+  margin-top: 2px;
+}
+
+.segment-list__diff-word {
+  color: #f87171;
+  text-decoration: underline;
+  text-decoration-color: rgba(248, 113, 113, 0.5);
 }
 
 .segment-list__text strong {

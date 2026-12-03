@@ -1,6 +1,7 @@
+<!-- Synced with commit: 8723852 + uncommitted -->
 # React Frontend
 
-This UI renders two real-time transcript streams side by side. It connects to the TypeScript API and listens over WebSocket for transcript events.
+This UI renders two real-time transcript streams side by side, plus a **Transcription Viewer** for offline review with waveform player, normalized text, and LLM annotations. It connects to the TypeScript API and listens over WebSocket for transcript events.
 
 ## Run (local)
 ```bash

@@ -66,6 +66,7 @@ class PrepareRequest(BaseModel):
     start_sec: Optional[float] = None
     end_sec: Optional[float] = None
     peaks_per_second: int = 100
+    force: bool = False
 
 
 class PrepareResponse(BaseModel):
@@ -124,6 +125,27 @@ def _get_duration(src: str) -> float:
     return float(result.stdout.strip())
 
 
+def _write_manifest(manifest_path: Path, file_id: str, req, src: Path,
+                    duration: float, segments: list, status: str, peaks_per_second: int):
+    manifest = {
+        "id": file_id,
+        "name": req.name or src.stem,
+        "source": str(src),
+        "language": req.language,
+        "model": req.model or "large-v3",
+        "created_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        "status": status,
+        "duration_sec": round(duration, 2),
+        "start_sec": req.start_sec,
+        "end_sec": req.end_sec,
+        "audio_url": f"/viewer/files/{file_id}/audio.ogg",
+        "peaks_url": f"/viewer/files/{file_id}/peaks.json",
+        "peaks_per_second": peaks_per_second,
+        "segments": segments,
+    }
+    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
 @router.post("/prepare")
 def prepare(req: PrepareRequest) -> Any:
     from app.main import engine
@@ -138,35 +160,79 @@ def prepare(req: PrepareRequest) -> Any:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     manifest_path = out_dir / "manifest.json"
-    if manifest_path.exists():
+    if req.force:
+        # Clear everything for fresh start
+        for f in out_dir.iterdir():
+            f.unlink()
+    elif manifest_path.exists():
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        return {"id": file_id, "status": "already_prepared", "output_dir": str(out_dir),
-                "manifest_url": f"/viewer/files/{file_id}/manifest.json", "manifest": manifest}
+        if manifest.get("status") == "done":
+            return {"id": file_id, "status": "already_prepared", "output_dir": str(out_dir),
+                    "manifest_url": f"/viewer/files/{file_id}/manifest.json", "manifest": manifest}
+        # status == "processing" — resume from where it left off
 
     def _stream():
         t0 = time.time()
-        yield json.dumps({"event": "start", "id": file_id, "file": str(src)}) + "\n"
-
-        # 1. Convert to OGG (with optional time range)
         ogg_path = out_dir / "audio.ogg"
-        logger.info("Converting '%s' to OGG...", src.name)
-        _convert_to_ogg(str(src), str(ogg_path), req.start_sec, req.end_sec)
-        yield json.dumps({"event": "audio_converted", "elapsed_sec": round(time.time() - t0, 1)}) + "\n"
+        peaks_path = out_dir / "peaks.json"
 
-        # 2. Get duration from the OGG (actual duration after trimming)
+        # Check what's already done (for resume)
+        has_ogg = ogg_path.exists()
+        has_peaks = peaks_path.exists()
+        existing_manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else None
+        existing_segments = existing_manifest.get("segments", []) if existing_manifest else []
+
+        if not existing_manifest:
+            init_manifest = {
+                "id": file_id,
+                "name": req.name or src.stem,
+                "source": str(src),
+                "language": req.language,
+                "model": req.model or engine.default_size,
+                "created_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                "status": "processing",
+                "start_sec": req.start_sec,
+                "end_sec": req.end_sec,
+                "segments": [],
+            }
+            manifest_path.write_text(json.dumps(init_manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+
+        yield json.dumps({"event": "start", "id": file_id, "file": str(src),
+                          "resuming": len(existing_segments) > 0}) + "\n"
+
+        # 1. Convert to OGG (skip if exists)
+        if not has_ogg:
+            logger.info("Converting '%s' to OGG...", src.name)
+            _convert_to_ogg(str(src), str(ogg_path), req.start_sec, req.end_sec)
+            yield json.dumps({"event": "audio_converted", "elapsed_sec": round(time.time() - t0, 1)}) + "\n"
+        else:
+            yield json.dumps({"event": "audio_converted", "skipped": True}) + "\n"
+
+        # 2. Get duration
         duration = _get_duration(str(ogg_path))
         yield json.dumps({"event": "duration", "duration_sec": round(duration, 2),
                           "elapsed_sec": round(time.time() - t0, 1)}) + "\n"
 
-        # 3. Generate peaks
-        logger.info("Generating peaks...")
-        peaks = _generate_peaks(str(ogg_path), req.peaks_per_second)
-        peaks_path = out_dir / "peaks.json"
-        peaks_path.write_text(json.dumps(peaks), encoding="utf-8")
-        yield json.dumps({"event": "peaks_generated", "count": len(peaks),
-                          "elapsed_sec": round(time.time() - t0, 1)}) + "\n"
+        # 3. Generate peaks (skip if exists)
+        if not has_peaks:
+            logger.info("Generating peaks...")
+            peaks = _generate_peaks(str(ogg_path), req.peaks_per_second)
+            peaks_path.write_text(json.dumps(peaks), encoding="utf-8")
+            yield json.dumps({"event": "peaks_generated", "count": len(peaks),
+                              "elapsed_sec": round(time.time() - t0, 1)}) + "\n"
+        else:
+            yield json.dumps({"event": "peaks_generated", "skipped": True}) + "\n"
 
-        # 4. Transcribe
+        # 4. Transcribe (resume if segments exist)
+        if existing_segments:
+            segments = existing_segments
+            last_end = segments[-1]["end"]
+            yield json.dumps({"event": "resuming_transcription",
+                              "existing_segments": len(segments),
+                              "last_end_sec": last_end}) + "\n"
+        else:
+            segments = []
+
         logger.info("Transcribing with model '%s'...", req.model or engine.default_size)
         model = engine._get_model(req.model)
         if model is None:
@@ -174,47 +240,41 @@ def prepare(req: PrepareRequest) -> Any:
             return
         yield json.dumps({"event": "model_loaded", "elapsed_sec": round(time.time() - t0, 1)}) + "\n"
 
-        segments_iter, _info = model.transcribe(
-            str(ogg_path), language=req.language, vad_filter=True, word_timestamps=False
-        )
-        segments = []
-        for i, s in enumerate(segments_iter):
-            text = s.text.strip()
-            if req.language == "sr":
-                text = _lat_to_cyr(text)
-            seg = {
-                "id": f"s{i + 1:03d}",
-                "text": text,
-                "start": round(s.start, 3),
-                "end": round(s.end, 3),
-            }
-            segments.append(seg)
-            if (i + 1) % 10 == 0:
-                percent = round(seg["end"] / duration * 100, 1) if duration > 0 else 0
-                yield json.dumps({"event": "progress", "segments": i + 1,
-                                  "last_end_sec": seg["end"], "percent": percent,
-                                  "elapsed_sec": round(time.time() - t0, 1)}) + "\n"
+        if not existing_segments:
+            segments_iter, _info = model.transcribe(
+                str(ogg_path), language=req.language, vad_filter=True, word_timestamps=False
+            )
+            for i, s in enumerate(segments_iter):
+                text = s.text.strip()
+                if req.language == "sr":
+                    text = _lat_to_cyr(text)
+                seg = {
+                    "id": f"s{i + 1:03d}",
+                    "text": text,
+                    "start": round(s.start, 3),
+                    "end": round(s.end, 3),
+                }
+                segments.append(seg)
+                if (i + 1) % 10 == 0:
+                    percent = round(seg["end"] / duration * 100, 1) if duration > 0 else 0
+                    elapsed = time.time() - t0
+                    eta_sec = (elapsed / (percent / 100) - elapsed) if percent > 0 else 0
+                    yield json.dumps({"event": "progress", "segments": i + 1,
+                                      "last_end_sec": seg["end"], "percent": percent,
+                                      "elapsed_sec": round(elapsed, 1),
+                                      "eta_min": round(eta_sec / 60, 1),
+                                      "total_est_min": round(elapsed / (percent / 100) / 60, 1) if percent > 0 else 0,
+                                      }) + "\n"
+                    # Checkpoint manifest
+                    _write_manifest(manifest_path, file_id, req, src, duration, segments, "processing",
+                                    req.peaks_per_second)
 
         yield json.dumps({"event": "transcription_done", "total_segments": len(segments),
                           "elapsed_sec": round(time.time() - t0, 1)}) + "\n"
 
-        # 5. Write manifest
-        manifest = {
-            "id": file_id,
-            "name": req.name or src.stem,
-            "source": str(src),
-            "language": req.language,
-            "model": req.model or engine.default_size,
-            "created_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
-            "duration_sec": round(duration, 2),
-            "start_sec": req.start_sec,
-            "end_sec": req.end_sec,
-            "audio_url": f"/viewer/files/{file_id}/audio.ogg",
-            "peaks_url": f"/viewer/files/{file_id}/peaks.json",
-            "peaks_per_second": req.peaks_per_second,
-            "segments": segments,
-        }
-        manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+        # 5. Write final manifest
+        _write_manifest(manifest_path, file_id, req, src, duration, segments, "done",
+                        req.peaks_per_second)
 
         yield json.dumps({"event": "done", "id": file_id,
                           "manifest_url": f"/viewer/files/{file_id}/manifest.json",
@@ -271,29 +331,57 @@ Example output:
 Хвала вам свима на **доласку**, цијенимо вашу *посвећеност*."""
 
 
-class AnnotateRequest(BaseModel):
+NORMALIZE_SYSTEM_PROMPT = """You fix speech-to-text transcription errors in Serbian sentences.
+
+The input is automatic speech recognition output — it contains misheard words, wrong endings, merged/split words, and other ASR artifacts. Fix them using context, grammar, and common sense.
+
+Rules:
+1. Fix misheard words (e.g. "устече" → "усече", "ставла" → "стабла", "аутоматично" → "аутоматски")
+2. Fix wrong word boundaries (merged or split words)
+3. Fix grammatical endings and cases
+4. Keep the SAME meaning — do NOT rephrase, summarize, or add content
+5. Keep filler words if they sound natural (ево, значи, мислим) — only fix if clearly wrong
+6. Return ONLY the corrected sentences, one per line, same order
+7. Fix ONLY the lines between >>> and <<<. Other lines are context — do NOT output them.
+8. If a sentence is already correct, return it unchanged.
+
+Example input:
+Context before.
+>>> устече, ставла, крошње, <<<
+>>> Аутоматично ћемо бити и за то. <<<
+Context after.
+
+Example output:
+сече, стабла, крошње,
+Аутоматски ће он бити изабран за то."""
+
+
+class LLMBatchRequest(BaseModel):
     provider: Optional[str] = None
     model: Optional[str] = None
     batch_size: int = 10
     context_size: int = 5
+    force: bool = False
 
 
-def _annotate_batch(
+def _llm_batch(
     segments: List[Dict[str, Any]],
     start_idx: int,
     batch_size: int,
     context_size: int,
     provider: Optional[str],
     model: Optional[str],
+    system_prompt: str,
+    text_field: str = "text",
 ) -> List[str]:
-    """Send a batch with context to LLM proxy, return annotated texts."""
+    """Send a batch with context to LLM proxy, return processed texts."""
     context_before = max(0, start_idx - context_size)
     end_idx = min(start_idx + batch_size, len(segments))
     context_after = min(end_idx + context_size, len(segments))
 
     lines = []
     for i in range(context_before, context_after):
-        text = segments[i]["text"]
+        text = segments[i].get(text_field) or segments[i]["text"]
         if start_idx <= i < end_idx:
             lines.append(f">>> {text} <<<")
         else:
@@ -305,7 +393,7 @@ def _annotate_batch(
         "provider": provider or LLM_DEFAULT_PROVIDER,
         "model": model or LLM_DEFAULT_MODEL,
         "messages": [
-            {"role": "system", "content": ANNOTATE_SYSTEM_PROMPT},
+            {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_content},
         ],
         "temperature": 0.1,
@@ -328,8 +416,9 @@ def _annotate_batch(
     return result_lines[:expected]
 
 
-@router.post("/annotate/{file_id}")
-def annotate(file_id: str, req: AnnotateRequest = AnnotateRequest()) -> Any:
+def _llm_stream(file_id: str, req: LLMBatchRequest, system_prompt: str,
+                 target_field: str, text_field: str = "text", label: str = "processed"):
+    """Generic streaming LLM batch processor for annotate/normalize."""
     out_dir = OUTPUT_DIR / file_id
     manifest_path = out_dir / "manifest.json"
     if not manifest_path.exists():
@@ -338,30 +427,51 @@ def annotate(file_id: str, req: AnnotateRequest = AnnotateRequest()) -> Any:
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     segments = manifest.get("segments", [])
 
+    if req.force:
+        for s in segments:
+            s.pop(target_field, None)
+
     def _stream():
         t0 = time.time()
         total = len(segments)
-        total_batches = (total + req.batch_size - 1) // req.batch_size
-        yield json.dumps({"event": "start", "total_segments": total, "total_batches": total_batches}) + "\n"
+
+        # Find first unprocessed segment
+        skip = 0
+        for s in segments:
+            if target_field in s:
+                skip += 1
+            else:
+                break
+        start_from = (skip // req.batch_size) * req.batch_size
+        remaining = total - start_from
+        total_batches = (remaining + req.batch_size - 1) // req.batch_size
+
+        yield json.dumps({"event": "start", "total_segments": total,
+                          "already_done": skip, "resuming_from": start_from,
+                          "total_batches": total_batches}) + "\n"
 
         batches_done = 0
-        for batch_start in range(0, total, req.batch_size):
+        for batch_start in range(start_from, total, req.batch_size):
             batch_end = min(batch_start + req.batch_size, total)
+
+            # Skip if all segments in this batch already have the target field
+            if all(target_field in segments[i] for i in range(batch_start, batch_end)):
+                continue
+
             try:
-                annotated = _annotate_batch(
-                    segments, batch_start, req.batch_size, req.context_size, req.provider, req.model
+                results = _llm_batch(
+                    segments, batch_start, req.batch_size, req.context_size,
+                    req.provider, req.model, system_prompt, text_field
                 )
-                for i, ann_text in enumerate(annotated):
+                for i, result_text in enumerate(results):
                     idx = batch_start + i
-                    if ann_text:
-                        segments[idx]["annotated_text"] = ann_text
+                    if result_text:
+                        segments[idx][target_field] = result_text
                 batches_done += 1
                 elapsed = time.time() - t0
                 avg_per_batch = elapsed / batches_done
                 remaining_batches = total_batches - batches_done
                 eta_sec = avg_per_batch * remaining_batches
-                eta_min = eta_sec / 60
-                total_est = avg_per_batch * total_batches / 60
                 yield json.dumps({
                     "event": "progress",
                     "done": batch_end,
@@ -371,9 +481,14 @@ def annotate(file_id: str, req: AnnotateRequest = AnnotateRequest()) -> Any:
                     "total_batches": total_batches,
                     "elapsed_sec": round(elapsed, 1),
                     "avg_batch_sec": round(avg_per_batch, 1),
-                    "eta_min": round(eta_min, 1),
-                    "total_est_min": round(total_est, 1),
+                    "eta_min": round(eta_sec / 60, 1),
+                    "total_est_min": round(avg_per_batch * total_batches / 60, 1),
                 }) + "\n"
+
+                # Checkpoint: save manifest after each batch
+                manifest_path.write_text(
+                    json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
+                )
             except Exception as exc:
                 batches_done += 1
                 yield json.dumps({
@@ -382,16 +497,29 @@ def annotate(file_id: str, req: AnnotateRequest = AnnotateRequest()) -> Any:
                     "message": str(exc),
                 }) + "\n"
 
+        # Final save
         manifest_path.write_text(
             json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
         )
         yield json.dumps({
             "event": "done",
-            "annotated": sum(1 for s in segments if "annotated_text" in s),
+            label: sum(1 for s in segments if target_field in s),
             "elapsed_sec": round(time.time() - t0, 1),
         }) + "\n"
 
     return StreamingResponse(_stream(), media_type="application/x-ndjson")
+
+
+@router.post("/annotate/{file_id}")
+def annotate(file_id: str, req: LLMBatchRequest = LLMBatchRequest()) -> Any:
+    return _llm_stream(file_id, req, ANNOTATE_SYSTEM_PROMPT,
+                       target_field="annotated_text", text_field="normalized_text", label="annotated")
+
+
+@router.post("/normalize/{file_id}")
+def normalize(file_id: str, req: LLMBatchRequest = LLMBatchRequest()) -> Any:
+    return _llm_stream(file_id, req, NORMALIZE_SYSTEM_PROMPT,
+                       target_field="normalized_text", text_field="text", label="normalized")
 
 
 @router.post("/regenerate-peaks/{file_id}")
@@ -427,6 +555,7 @@ def list_prepared() -> Dict[str, Any]:
                 "source": manifest.get("source"),
                 "language": manifest.get("language"),
                 "model": manifest.get("model"),
+                "status": manifest.get("status", "done"),
                 "duration_sec": manifest.get("duration_sec"),
                 "created_at": manifest.get("created_at"),
                 "manifest_url": f"/viewer/files/{d.name}/manifest.json",

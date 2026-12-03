@@ -1,3 +1,4 @@
+<!-- Synced with commit: 8723852 + uncommitted -->
 # TypeScript API Service
 
 This service exposes a typed REST API (OpenAPI + Swagger UI) and streams transcript events to the frontend. It also bridges to the Python Whisper service and calls OpenAI for translations.
@@ -12,7 +13,7 @@ npm run dev
 ```bash
 docker build -t magical-oak-api .
 docker run -p 8101:8101 \
-  -e PY_WS_URL=ws://host.docker.internal:8002/ws/transcribe \
+  -e PY_WS_URL=ws://host.docker.internal:8102/ws/transcribe \
   -e OPENAI_API_KEY=your_key \
   magical-oak-api
 ```

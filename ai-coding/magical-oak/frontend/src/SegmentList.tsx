@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 type Segment = {
   id: string;
   text: string;
+  normalized_text?: string;
   annotated_text?: string;
   start: number;
   end: number;
@@ -30,6 +31,22 @@ function renderAnnotated(text: string) {
     .replace(/`(.+?)`/g, '<code>$1</code>')
     .replace(/<u>(.+?)<\/u>/g, "<u>$1</u>");
   return <span dangerouslySetInnerHTML={{ __html: html }} />;
+}
+
+function renderDiff(original: string, normalized: string) {
+  const normSet = new Set(normalized.toLowerCase().split(/\s+/).filter(Boolean));
+  const words = original.split(/(\s+)/);
+  return (
+    <>
+      {words.map((word, i) => {
+        if (!word.trim()) return <span key={i}>{word}</span>;
+        const differs = !normSet.has(word.toLowerCase());
+        return differs
+          ? <span key={i} className="segment-list__diff-word">{word}</span>
+          : <span key={i}>{word}</span>;
+      })}
+    </>
+  );
 }
 
 export function SegmentList({ segments, activeSegmentId, autoFollow, onSegmentClick }: Props) {
@@ -82,7 +99,14 @@ export function SegmentList({ segments, activeSegmentId, autoFollow, onSegmentCl
               {formatTime(seg.start)} - {formatTime(seg.end)}
             </div>
             <div className="segment-list__text">
-              {seg.annotated_text ? renderAnnotated(seg.annotated_text) : seg.text}
+              {seg.annotated_text
+                ? renderAnnotated(seg.annotated_text)
+                : (seg.normalized_text || seg.text)}
+              {seg.normalized_text && seg.normalized_text !== seg.text && (
+                <div className="segment-list__original">
+                  {renderDiff(seg.text, seg.normalized_text)}
+                </div>
+              )}
             </div>
           </div>
         );

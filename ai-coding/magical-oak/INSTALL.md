@@ -1,3 +1,4 @@
+<!-- Synced with commit: 8723852 + uncommitted -->
 # Installation
 
 This project includes a Python Whisper service. Choose one of the two supported setups below:

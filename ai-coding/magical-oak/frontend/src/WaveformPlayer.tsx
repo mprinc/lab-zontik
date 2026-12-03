@@ -34,12 +34,14 @@ export function WaveformPlayer({
   onSeek,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const wrapperRef = useRef<HTMLDivElement>(null);
   const wsRef = useRef<WaveSurfer | null>(null);
   const regionsRef = useRef<ReturnType<typeof RegionsPlugin.create> | null>(null);
   const activeRegionRef = useRef<any>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [zoom, setZoom] = useState(0);
+  const [compact, setCompact] = useState(false);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -58,7 +60,7 @@ export function WaveformPlayer({
           progressColor: "#f97316",
           cursorColor: "#f97316",
           cursorWidth: 2,
-          height: 64,
+          height: 40,
           barWidth: 2,
           barGap: 1,
           barRadius: 2,
@@ -138,6 +140,27 @@ export function WaveformPlayer({
     wsRef.current?.zoom(zoom);
   }, [zoom]);
 
+  // Detect sticky (scrolled past header)
+  useEffect(() => {
+    const el = wrapperRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setCompact(!entry.isIntersecting),
+      { threshold: 0, rootMargin: "-1px 0px 0px 0px" }
+    );
+    // Observe a sentinel: the parent's previous sibling (header)
+    const header = el.previousElementSibling;
+    if (header) observer.observe(header);
+    return () => observer.disconnect();
+  }, []);
+
+  // Resize waveform when compact changes
+  useEffect(() => {
+    if (wsRef.current) {
+      wsRef.current.setOptions({ height: compact ? 14 : 40 });
+    }
+  }, [compact]);
+
   // Spacebar play/pause
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -174,33 +197,35 @@ export function WaveformPlayer({
   };
 
   return (
-    <div className="waveform-player">
-      <div className="waveform-player__controls">
-        <button className="waveform-player__play" onClick={togglePlay}>
-          {isPlaying ? "Pause" : "Play"}
-        </button>
-        <span className="waveform-player__time">
-          {formatTime(currentTime)} / {formatTime(duration)}
-        </span>
-        <div className="waveform-player__zoom">
-          <label>Zoom:</label>
-          <input
-            type="range"
-            min={0}
-            max={500}
-            value={zoom}
-            onChange={(e) => setZoom(Number(e.target.value))}
-          />
+    <div className={`waveform-player ${compact ? "waveform-player--compact" : ""}`} ref={wrapperRef}>
+      {!compact && (
+        <div className="waveform-player__controls">
+          <button className="waveform-player__play" onClick={togglePlay}>
+            {isPlaying ? "Pause" : "Play"}
+          </button>
+          <span className="waveform-player__time">
+            {formatTime(currentTime)} / {formatTime(duration)}
+          </span>
+          <div className="waveform-player__zoom">
+            <label>Zoom:</label>
+            <input
+              type="range"
+              min={0}
+              max={500}
+              value={zoom}
+              onChange={(e) => setZoom(Number(e.target.value))}
+            />
+          </div>
+          <label className="waveform-player__follow-toggle">
+            <input
+              type="checkbox"
+              checked={autoFollow}
+              onChange={(e) => onAutoFollowChange(e.target.checked)}
+            />
+            <span>Follow</span>
+          </label>
         </div>
-        <label className="waveform-player__follow-toggle">
-          <input
-            type="checkbox"
-            checked={autoFollow}
-            onChange={(e) => onAutoFollowChange(e.target.checked)}
-          />
-          <span>Follow</span>
-        </label>
-      </div>
+      )}
       <div className="waveform-player__wave" ref={containerRef} />
     </div>
   );

@@ -1,6 +1,7 @@
+<!-- Synced with commit: 8723852 + uncommitted -->
 # Python Whisper Service
 
-This service exposes a WebSocket API for streaming audio transcription.
+This service exposes a WebSocket API for streaming audio transcription, plus a Viewer API for offline transcription, normalization, and annotation.
 
 For installation options (venv vs conda), see `../INSTALL.md`. It uses Whisper via `faster-whisper` and can optionally add diarization labels.
 
