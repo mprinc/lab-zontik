@@ -242,4 +242,50 @@ cd frontend && npm run dev:viewer     # или: vite --mode viewer
 
 - ✅ Анализа утицаја завршена
 - ✅ Тестови написани и пролазе (32/32)
-- ⬜ Следећи корак: `/refactor-go` — извршити модуларизацију по плану
+- ✅ `/refactor-go` — модуларизација извршена
+
+### Имплементирано (refactor-go)
+
+| Корак | Комит | Шта |
+|-------|-------|-----|
+| 1 | `extract cyrillic, config, models into core/` | `core/cyrillic.py`, `core/config.py`, `core/models.py` |
+| 2 | `extract read-only viewer routes into core/` | `core/viewer_routes.py` (GET /list, GET /files) |
+| 3 | `add viewer-only entrypoint` | `main_viewer.py` — само core руте |
+| 4 | `add requirements-viewer.txt` | Минималне зависности (fastapi + uvicorn) |
+| 5 | `modularize frontend` | `live/LiveView.tsx`, `components/`, `AppViewer.tsx` |
+
+### Текуће стање структуре
+
+```
+python-service/app/
+├── core/
+│   ├── cyrillic.py          ✅ Extracted
+│   ├── config.py            ✅ Extracted (OUTPUT_DIR, make_id, LLM config)
+│   ├── models.py            ✅ Extracted (PrepareRequest, LLMBatchRequest)
+│   └── viewer_routes.py     ✅ Extracted (GET /list, GET /files)
+├── full/
+│   └── __init__.py          (placeholder — viewer.py still monolithic)
+├── main.py                  Full entrypoint (includes core + viewer)
+├── main_viewer.py           ✅ Viewer-only entrypoint
+└── viewer.py                Processing routes (prepare, normalize, annotate)
+
+frontend/src/
+├── components/
+│   ├── WaveformPlayer.tsx   ✅ Moved
+│   ├── SegmentList.tsx      ✅ Moved
+│   ├── TranscriptionViewer.tsx ✅ Moved
+│   └── ViewerSelector.tsx   ✅ Moved
+├── live/
+│   └── LiveView.tsx         ✅ Extracted from App.tsx
+├── App.tsx                  Full router (/ + /viewer)
+├── AppViewer.tsx            ✅ Viewer-only router
+└── main.tsx                 Full entrypoint
+```
+
+### Следећи кораци (будуће итерације)
+
+- [ ] Раздвојити `viewer.py` на `full/prepare.py`, `full/llm_client.py`, `full/audio.py`
+- [ ] Извући Whisper/Listen/Diarize из `main.py` у `full/`
+- [ ] Додати `main_viewer.tsx` frontend entrypoint + Vite мод
+- [ ] Dockerfile.full и Dockerfile.viewer
+- [ ] docker-compose за обе варијанте
