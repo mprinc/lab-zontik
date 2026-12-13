@@ -264,10 +264,20 @@ python-service/app/
 │   ├── models.py            ✅ Extracted (PrepareRequest, LLMBatchRequest)
 │   └── viewer_routes.py     ✅ Extracted (GET /list, GET /files)
 ├── full/
-│   └── __init__.py          (placeholder — viewer.py still monolithic)
-├── main.py                  Full entrypoint (includes core + viewer)
-├── main_viewer.py           ✅ Viewer-only entrypoint
-└── viewer.py                Processing routes (prepare, normalize, annotate)
+│   ├── audio.py             ✅ Extracted (convert_to_ogg, generate_peaks, get_duration)
+│   ├── llm_client.py        ✅ Extracted (llm_batch, llm_stream, prompts)
+│   └── whisper_engine.py    ✅ Extracted (WhisperEngine, WHISPER_MODELS)
+├── __tests__/
+│   ├── test_viewer_utils.py     17 tests
+│   ├── test_viewer_routes.py     8 tests
+│   ├── test_viewer_llm.py        7 tests
+│   ├── test_audio.py             9 tests
+│   └── test_whisper_engine.py   12 tests  (УКУПНО: 52 тестова)
+├── main.py                  Full entrypoint (Diarizer, ListenManager, transcribe, WS)
+├── main_viewer.py           ✅ Viewer-only entrypoint (само core руте)
+├── viewer.py                Processing routes (prepare, annotate, normalize, regenerate-peaks)
+├── requirements.txt         Пуне зависности
+└── requirements-viewer.txt  ✅ Минималне (fastapi + uvicorn)
 
 frontend/src/
 ├── components/
@@ -279,13 +289,28 @@ frontend/src/
 │   └── LiveView.tsx         ✅ Extracted from App.tsx
 ├── App.tsx                  Full router (/ + /viewer)
 ├── AppViewer.tsx            ✅ Viewer-only router
-└── main.tsx                 Full entrypoint
+├── main.tsx                 Full entrypoint
+├── main_viewer.tsx          ✅ Viewer-only entrypoint
+├── vite.config.ts           Full Vite config
+├── vite.config.viewer.ts    ✅ Viewer-only Vite config
+└── index-viewer.html        ✅ Viewer-only HTML
+```
+
+### Покретање
+
+```bash
+# ПУНА верзија
+uvicorn app.main:app --port 8102
+cd frontend && npm run dev
+
+# VIEWER-ONLY
+uvicorn app.main_viewer:app --port 8102
+cd frontend && npm run dev:viewer
 ```
 
 ### Следећи кораци (будуће итерације)
 
-- [ ] Раздвојити `viewer.py` на `full/prepare.py`, `full/llm_client.py`, `full/audio.py`
-- [ ] Извући Whisper/Listen/Diarize из `main.py` у `full/`
-- [ ] Додати `main_viewer.tsx` frontend entrypoint + Vite мод
+- [ ] Извући Diarizer и ListenManager из `main.py` у `full/`
 - [ ] Dockerfile.full и Dockerfile.viewer
 - [ ] docker-compose за обе варијанте
+- [ ] Frontend тестови (Vitest)
