@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:viewer": "vite --config vite.config.viewer.ts",
     "build": "vite build",
+    "build:viewer": "vite build --config vite.config.viewer.ts",
     "preview": "vite preview --host"
   },
   "dependencies": {
