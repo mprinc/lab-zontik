@@ -156,6 +156,194 @@ class TestTranscribeEndpoint:
             assert resp.status_code == 200
 
 
+class TestExtractSegment:
+    def test_calls_ffmpeg(self, tmp_path):
+        from app.main import _extract_segment
+        with patch("app.main.subprocess.run") as mock_run:
+            result = _extract_segment("/tmp/in.mp3", 10.0, 30.0)
+            mock_run.assert_called_once()
+            cmd = mock_run.call_args[0][0]
+            assert "-ss" in cmd
+            assert "-t" in cmd
+
+    def test_without_start(self, tmp_path):
+        from app.main import _extract_segment
+        with patch("app.main.subprocess.run") as mock_run:
+            _extract_segment("/tmp/in.mp3", None, 60.0)
+            cmd = mock_run.call_args[0][0]
+            assert "-ss" not in cmd
+            assert "-t" in cmd
+
+
+class TestPrepareTranscription:
+    def test_no_time_range(self):
+        from app.main import _prepare_transcription, TranscribeFileRequest
+        req = TranscribeFileRequest(file_path="/tmp/test.mp3", language="sr")
+        path, transcribe_path, tmp_path = _prepare_transcription(req)
+        assert str(path) == "/tmp/test.mp3"
+        assert transcribe_path == "/tmp/test.mp3"
+        assert tmp_path is None
+
+    def test_with_time_range(self):
+        from app.main import _prepare_transcription, TranscribeFileRequest
+        with patch("app.main._extract_segment", return_value="/tmp/seg.wav"):
+            req = TranscribeFileRequest(file_path="/tmp/test.mp3", language="sr", start_sec=10, end_sec=20)
+            path, transcribe_path, tmp_path = _prepare_transcription(req)
+            assert transcribe_path == "/tmp/seg.wav"
+            assert tmp_path == "/tmp/seg.wav"
+
+
+class TestBuildSegmentEntry:
+    def test_no_timestamps(self):
+        from app.main import _build_segment_entry
+        seg = MagicMock(text=" Hello ", start=0.0, end=1.0, words=None)
+        entry = _build_segment_entry(seg, "none", False)
+        assert entry == {"text": "Hello"}
+        assert "start" not in entry
+
+    def test_sentences_timestamps(self):
+        from app.main import _build_segment_entry
+        seg = MagicMock(text=" Hello ", start=0.123, end=1.456, words=None)
+        entry = _build_segment_entry(seg, "sentences", False)
+        assert entry["start"] == 0.123
+        assert entry["end"] == 1.456
+
+    def test_word_timestamps(self):
+        from app.main import _build_segment_entry
+        word = MagicMock(word=" Hi ", start=0.1, end=0.3)
+        seg = MagicMock(text=" Hi there ", start=0.0, end=1.0, words=[word])
+        entry = _build_segment_entry(seg, "words", True)
+        assert len(entry["words"]) == 1
+        assert entry["words"][0]["word"] == "Hi"
+
+
+class TestOffsetEntry:
+    def test_offsets_times(self):
+        from app.main import _offset_entry
+        entry = {"text": "hi", "start": 1.0, "end": 2.0}
+        _offset_entry(entry, 30.0)
+        assert entry["start"] == 31.0
+        assert entry["end"] == 32.0
+
+    def test_offsets_words(self):
+        from app.main import _offset_entry
+        entry = {"text": "hi", "start": 1.0, "end": 2.0, "words": [{"start": 1.0, "end": 1.5}]}
+        _offset_entry(entry, 10.0)
+        assert entry["words"][0]["start"] == 11.0
+
+    def test_no_times(self):
+        from app.main import _offset_entry
+        entry = {"text": "hi"}
+        _offset_entry(entry, 10.0)
+        assert "start" not in entry
+
+
+class TestTranscribeJsonMode:
+    def test_json_with_mock_model(self, client, tmp_path):
+        source = tmp_path / "test.mp3"
+        source.write_bytes(b"fake")
+        mock_seg = MagicMock(text=" Test ", start=0.0, end=1.0, words=None)
+        mock_model = MagicMock()
+        mock_model.transcribe.return_value = ([mock_seg], None)
+        with patch("app.main.engine") as mock_engine:
+            mock_engine._get_model.return_value = mock_model
+            mock_engine.default_size = "small"
+            resp = client.post("/transcribe", json={
+                "file_path": str(source), "language": "sr", "timestamps": "sentences"
+            })
+            assert resp.status_code == 200
+            data = resp.json()
+            assert len(data["segments"]) == 1
+            assert data["segments"][0]["text"] == "Test"
+
+    def test_file_output_mode(self, client, tmp_path):
+        source = tmp_path / "test.mp3"
+        source.write_bytes(b"fake")
+        with patch("app.main.engine") as mock_engine:
+            mock_engine._get_model.return_value = None
+            resp = client.post("/transcribe", json={
+                "file_path": str(source), "language": "sr", "output": "file"
+            })
+            assert resp.status_code == 200
+            data = resp.json()
+            assert data["status"] == "written"
+            assert (tmp_path / "test.json").exists()
+
+    def test_stream_output_whisper_unavailable(self, client, tmp_path):
+        source = tmp_path / "test.mp3"
+        source.write_bytes(b"fake")
+        with patch("app.main.engine") as mock_engine:
+            mock_engine._get_model.return_value = None
+            mock_engine.default_size = "small"
+            resp = client.post("/transcribe", json={
+                "file_path": str(source), "language": "sr", "output": "stream"
+            })
+            lines = [json.loads(l) for l in resp.text.strip().split("\n") if l.strip()]
+            events = [l["event"] for l in lines]
+            assert "error" in events
+
+    def test_stream_output_with_model(self, client, tmp_path):
+        source = tmp_path / "test.mp3"
+        source.write_bytes(b"fake")
+        mock_seg = MagicMock(text=" Test ", start=0.0, end=1.0, words=None)
+        mock_model = MagicMock()
+        mock_model.transcribe.return_value = ([mock_seg], None)
+        with patch("app.main.engine") as mock_engine:
+            mock_engine._get_model.return_value = mock_model
+            mock_engine.default_size = "small"
+            resp = client.post("/transcribe", json={
+                "file_path": str(source), "language": "sr", "output": "stream"
+            })
+            lines = [json.loads(l) for l in resp.text.strip().split("\n") if l.strip()]
+            events = [l["event"] for l in lines]
+            assert "start" in events
+            assert "done" in events
+
+
+class TestModelsLoad:
+    def test_load_already_loaded(self, client):
+        with patch("app.main.engine") as mock_engine:
+            mock_engine.available = True
+            mock_engine._models = {"small": "mock"}
+            resp = client.post("/models/load", json={"model": "small"})
+            assert resp.json()["status"] == "already_loaded"
+
+    def test_load_success(self, client):
+        with patch("app.main.engine") as mock_engine:
+            mock_engine.available = True
+            mock_engine._models = {}
+            mock_engine._get_model.return_value = MagicMock()
+            resp = client.post("/models/load", json={"model": "tiny"})
+            assert resp.json()["status"] == "loaded"
+
+    def test_load_fails(self, client):
+        with patch("app.main.engine") as mock_engine:
+            mock_engine.available = True
+            mock_engine._models = {}
+            mock_engine._get_model.side_effect = RuntimeError("boom")
+            resp = client.post("/models/load", json={"model": "bad"})
+            assert "error" in resp.json()
+
+
+class TestListenEndpointsExtended:
+    def test_listen_start_without_sd(self, client):
+        with patch("app.main.sd", None):
+            resp = client.post("/listen/start", json={})
+            # ListenManager returns error
+            assert resp.status_code == 200
+
+
+class TestCustomLoadedModels:
+    def test_custom_model_in_list(self, client):
+        with patch("app.main.engine") as mock_engine:
+            mock_engine.default_size = "small"
+            mock_engine._models = {"custom-model": "mock"}
+            resp = client.get("/models")
+            models = resp.json()["models"]
+            assert "custom-model" in models
+            assert models["custom-model"]["loaded"] is True
+
+
 class TestBuildTranscriptEvents:
     def test_empty_audio(self):
         from app.main import build_transcript_events
