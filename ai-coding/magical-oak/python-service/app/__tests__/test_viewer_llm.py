@@ -7,7 +7,8 @@ from unittest.mock import patch, MagicMock
 import pytest
 from fastapi.testclient import TestClient
 
-from app.viewer import router, _llm_stream, LLMBatchRequest
+from app.viewer import router
+from app.core.models import LLMBatchRequest
 
 
 @pytest.fixture
@@ -56,8 +57,8 @@ class TestResumeLogic:
             manifest["segments"][i]["normalized_text"] = f"Нормализовано {i+1}."
         manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2))
 
-        with patch("app.viewer.OUTPUT_DIR", data_dir), \
-             patch("app.viewer._llm_batch", return_value=["result"] * 10) as mock_batch:
+        with patch("app.full.llm_client.OUTPUT_DIR", data_dir), \
+             patch("app.full.llm_client.llm_batch", return_value=["result"] * 10) as mock_batch:
             resp = client.post(
                 f"/viewer/normalize/{test_id}",
                 json={"batch_size": 10, "context_size": 5}
@@ -82,8 +83,8 @@ class TestResumeLogic:
             seg["annotated_text"] = "already done"
         manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2))
 
-        with patch("app.viewer.OUTPUT_DIR", data_dir), \
-             patch("app.viewer._llm_batch", return_value=["new"] * 10) as mock_batch:
+        with patch("app.full.llm_client.OUTPUT_DIR", data_dir), \
+             patch("app.full.llm_client.llm_batch", return_value=["new"] * 10) as mock_batch:
             resp = client.post(
                 f"/viewer/annotate/{test_id}",
                 json={"batch_size": 10, "context_size": 5, "force": True}
@@ -95,8 +96,8 @@ class TestResumeLogic:
     def test_checkpoint_saves_manifest(self, client, manifest_dir):
         data_dir, test_id = manifest_dir
 
-        with patch("app.viewer.OUTPUT_DIR", data_dir), \
-             patch("app.viewer._llm_batch", return_value=["normalized"] * 10):
+        with patch("app.full.llm_client.OUTPUT_DIR", data_dir), \
+             patch("app.full.llm_client.llm_batch", return_value=["normalized"] * 10):
             resp = client.post(
                 f"/viewer/normalize/{test_id}",
                 json={"batch_size": 10, "context_size": 5}
@@ -120,8 +121,8 @@ class TestAnnotateEndpoint:
             seg["normalized_text"] = seg["text"] + " (normalized)"
         manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2))
 
-        with patch("app.viewer.OUTPUT_DIR", data_dir), \
-             patch("app.viewer._llm_batch", return_value=["ann"] * 10) as mock_batch:
+        with patch("app.full.llm_client.OUTPUT_DIR", data_dir), \
+             patch("app.full.llm_client.llm_batch", return_value=["ann"] * 10) as mock_batch:
             resp = client.post(
                 f"/viewer/annotate/{test_id}",
                 json={"batch_size": 10, "context_size": 5}
@@ -136,8 +137,8 @@ class TestNormalizeEndpoint:
     def test_normalize_reads_text_field(self, client, manifest_dir):
         data_dir, test_id = manifest_dir
 
-        with patch("app.viewer.OUTPUT_DIR", data_dir), \
-             patch("app.viewer._llm_batch", return_value=["fixed"] * 10) as mock_batch:
+        with patch("app.full.llm_client.OUTPUT_DIR", data_dir), \
+             patch("app.full.llm_client.llm_batch", return_value=["fixed"] * 10) as mock_batch:
             resp = client.post(
                 f"/viewer/normalize/{test_id}",
                 json={"batch_size": 10, "context_size": 5}
@@ -149,13 +150,13 @@ class TestNormalizeEndpoint:
 
 class TestNotFound:
     def test_annotate_missing_id(self, client, tmp_path):
-        with patch("app.viewer.OUTPUT_DIR", tmp_path):
+        with patch("app.full.llm_client.OUTPUT_DIR", tmp_path):
             resp = client.post("/viewer/annotate/nonexistent", json={})
             assert resp.status_code == 200
             assert "error" in resp.json()
 
     def test_normalize_missing_id(self, client, tmp_path):
-        with patch("app.viewer.OUTPUT_DIR", tmp_path):
+        with patch("app.full.llm_client.OUTPUT_DIR", tmp_path):
             resp = client.post("/viewer/normalize/nonexistent", json={})
             assert resp.status_code == 200
             assert "error" in resp.json()

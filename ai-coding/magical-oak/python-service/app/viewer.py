@@ -5,14 +5,14 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-import httpx
 from fastapi import APIRouter
 from fastapi.responses import FileResponse, StreamingResponse
 
 from app.core.cyrillic import lat_to_cyr as _lat_to_cyr
-from app.core.config import OUTPUT_DIR, make_id as _make_id, LLM_PROXY_URL, LLM_DEFAULT_PROVIDER, LLM_DEFAULT_MODEL
+from app.core.config import OUTPUT_DIR, make_id as _make_id
 from app.core.models import PrepareRequest, LLMBatchRequest
 from app.full.audio import convert_to_ogg, generate_peaks, get_duration
+from app.full.llm_client import llm_stream, ANNOTATE_SYSTEM_PROMPT, NORMALIZE_SYSTEM_PROMPT
 
 logger = logging.getLogger("magical-oak.viewer")
 
@@ -178,218 +178,16 @@ def prepare(req: PrepareRequest) -> Any:
 
 
 
-ANNOTATE_SYSTEM_PROMPT = """You annotate meeting transcript sentences in Serbian using inline Markdown.
-
-EVERY sentence has a main topic/focus — always highlight it. Use these markers:
-
-- **bold** = PRIMARY topic/focus of the sentence (the main thing being discussed — EVERY sentence has one)
-- *italic* = secondary topic, supporting detail, or elaboration
-- `backticks` = names, numbers, dates, specific terms
-- <u>underline</u> = action items, tasks, obligations
-
-Rules:
-1. EVERY sentence MUST have at least one **bold** section (the primary topic)
-2. Most sentences also have *italic* (secondary details)
-3. Leave filler words (ево, значи, мислим, дакле, просто) unmarked
-4. Return ONLY the annotated sentences, one per line, same order
-5. Annotate ONLY the lines between >>> and <<<. Other lines are context — do NOT output them.
-
-Example input:
-Context before.
->>> Ево је само што кажем, да додам, и школа ће још додатно, причали смо да иде додатно, <<<
->>> Марко треба да пошаље извјештај до петка. <<<
->>> Одлучили смо да повећамо буџет за 20 процената. <<<
->>> Хвала вам свима на доласку, цијенимо вашу посвећеност. <<<
-Context after.
-
-Example output:
-Ево је само што кажем, да додам, и **школа** ће још *додатно*, причали смо да иде *додатно*,
-`Марко` <u>треба да пошаље извјештај</u> до `петка`.
-**Одлучили смо да повећамо буџет** за `20 процената`.
-Хвала вам свима на **доласку**, цијенимо вашу *посвећеност*."""
-
-
-NORMALIZE_SYSTEM_PROMPT = """You fix speech-to-text transcription errors in Serbian sentences.
-
-The input is automatic speech recognition output — it contains misheard words, wrong endings, merged/split words, and other ASR artifacts. Fix them using context, grammar, and common sense.
-
-Rules:
-1. Fix misheard words (e.g. "устече" → "усече", "ставла" → "стабла", "аутоматично" → "аутоматски")
-2. Fix wrong word boundaries (merged or split words)
-3. Fix grammatical endings and cases
-4. Keep the SAME meaning — do NOT rephrase, summarize, or add content
-5. Keep filler words if they sound natural (ево, значи, мислим) — only fix if clearly wrong
-6. Return ONLY the corrected sentences, one per line, same order
-7. Fix ONLY the lines between >>> and <<<. Other lines are context — do NOT output them.
-8. If a sentence is already correct, return it unchanged.
-
-Example input:
-Context before.
->>> устече, ставла, крошње, <<<
->>> Аутоматично ћемо бити и за то. <<<
-Context after.
-
-Example output:
-сече, стабла, крошње,
-Аутоматски ће он бити изабран за то."""
-
-
-def _llm_batch(
-    segments: List[Dict[str, Any]],
-    start_idx: int,
-    batch_size: int,
-    context_size: int,
-    provider: Optional[str],
-    model: Optional[str],
-    system_prompt: str,
-    text_field: str = "text",
-) -> List[str]:
-    """Send a batch with context to LLM proxy, return processed texts."""
-    context_before = max(0, start_idx - context_size)
-    end_idx = min(start_idx + batch_size, len(segments))
-    context_after = min(end_idx + context_size, len(segments))
-
-    lines = []
-    for i in range(context_before, context_after):
-        text = segments[i].get(text_field) or segments[i]["text"]
-        if start_idx <= i < end_idx:
-            lines.append(f">>> {text} <<<")
-        else:
-            lines.append(text)
-
-    user_content = "\n".join(lines)
-
-    payload: Dict[str, Any] = {
-        "provider": provider or LLM_DEFAULT_PROVIDER,
-        "model": model or LLM_DEFAULT_MODEL,
-        "messages": [
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": user_content},
-        ],
-        "temperature": 0.1,
-    }
-
-    resp = httpx.post(
-        f"{LLM_PROXY_URL}/api/completion",
-        json=payload,
-        timeout=600.0,
-    )
-    resp.raise_for_status()
-    data = resp.json()
-    result_text = data.get("content") or data.get("choices", [{}])[0].get("message", {}).get("content", "")
-    result_lines = [l.strip() for l in result_text.strip().split("\n") if l.strip()]
-
-    expected = end_idx - start_idx
-    if len(result_lines) < expected:
-        result_lines.extend([""] * (expected - len(result_lines)))
-
-    return result_lines[:expected]
-
-
-def _llm_stream(file_id: str, req: LLMBatchRequest, system_prompt: str,
-                 target_field: str, text_field: str = "text", label: str = "processed"):
-    """Generic streaming LLM batch processor for annotate/normalize."""
-    out_dir = OUTPUT_DIR / file_id
-    manifest_path = out_dir / "manifest.json"
-    if not manifest_path.exists():
-        return {"error": "Not found"}
-
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    segments = manifest.get("segments", [])
-
-    if req.force:
-        for s in segments:
-            s.pop(target_field, None)
-
-    def _stream():
-        t0 = time.time()
-        total = len(segments)
-
-        # Find first unprocessed segment
-        skip = 0
-        for s in segments:
-            if target_field in s:
-                skip += 1
-            else:
-                break
-        start_from = (skip // req.batch_size) * req.batch_size
-        remaining = total - start_from
-        total_batches = (remaining + req.batch_size - 1) // req.batch_size
-
-        yield json.dumps({"event": "start", "total_segments": total,
-                          "already_done": skip, "resuming_from": start_from,
-                          "total_batches": total_batches}) + "\n"
-
-        batches_done = 0
-        for batch_start in range(start_from, total, req.batch_size):
-            batch_end = min(batch_start + req.batch_size, total)
-
-            # Skip if all segments in this batch already have the target field
-            if all(target_field in segments[i] for i in range(batch_start, batch_end)):
-                continue
-
-            try:
-                results = _llm_batch(
-                    segments, batch_start, req.batch_size, req.context_size,
-                    req.provider, req.model, system_prompt, text_field
-                )
-                for i, result_text in enumerate(results):
-                    idx = batch_start + i
-                    if result_text:
-                        segments[idx][target_field] = result_text
-                batches_done += 1
-                elapsed = time.time() - t0
-                avg_per_batch = elapsed / batches_done
-                remaining_batches = total_batches - batches_done
-                eta_sec = avg_per_batch * remaining_batches
-                yield json.dumps({
-                    "event": "progress",
-                    "done": batch_end,
-                    "total": total,
-                    "percent": round(batch_end / total * 100, 1),
-                    "batch": batches_done,
-                    "total_batches": total_batches,
-                    "elapsed_sec": round(elapsed, 1),
-                    "avg_batch_sec": round(avg_per_batch, 1),
-                    "eta_min": round(eta_sec / 60, 1),
-                    "total_est_min": round(avg_per_batch * total_batches / 60, 1),
-                }) + "\n"
-
-                # Checkpoint: save manifest after each batch
-                manifest_path.write_text(
-                    json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
-                )
-            except Exception as exc:
-                batches_done += 1
-                yield json.dumps({
-                    "event": "error",
-                    "batch_start": batch_start,
-                    "message": str(exc),
-                }) + "\n"
-
-        # Final save
-        manifest_path.write_text(
-            json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
-        )
-        yield json.dumps({
-            "event": "done",
-            label: sum(1 for s in segments if target_field in s),
-            "elapsed_sec": round(time.time() - t0, 1),
-        }) + "\n"
-
-    return StreamingResponse(_stream(), media_type="application/x-ndjson")
-
-
 @router.post("/annotate/{file_id}")
 def annotate(file_id: str, req: LLMBatchRequest = LLMBatchRequest()) -> Any:
-    return _llm_stream(file_id, req, ANNOTATE_SYSTEM_PROMPT,
-                       target_field="annotated_text", text_field="normalized_text", label="annotated")
+    return llm_stream(file_id, req, ANNOTATE_SYSTEM_PROMPT,
+                      target_field="annotated_text", text_field="normalized_text", label="annotated")
 
 
 @router.post("/normalize/{file_id}")
 def normalize(file_id: str, req: LLMBatchRequest = LLMBatchRequest()) -> Any:
-    return _llm_stream(file_id, req, NORMALIZE_SYSTEM_PROMPT,
-                       target_field="normalized_text", text_field="text", label="normalized")
+    return llm_stream(file_id, req, NORMALIZE_SYSTEM_PROMPT,
+                      target_field="normalized_text", text_field="text", label="normalized")
 
 
 @router.post("/regenerate-peaks/{file_id}")
