@@ -122,13 +122,37 @@ class TestTranscribeEndpoint:
         assert resp.status_code == 200
         assert "error" in resp.json()
 
-    def test_stream_mode(self, client):
+    def test_json_mode_with_mock(self, client, tmp_path):
+        source = tmp_path / "test.mp3"
+        source.write_bytes(b"fake")
+        mock_model = MagicMock()
+        mock_model.transcribe.return_value = ([], None)
         with patch("app.main.engine") as mock_engine:
+            mock_engine._get_model.return_value = mock_model
+            # Still returns error because file format, but tests the routing
+            resp = client.post("/transcribe", json={
+                "file_path": str(source), "language": "sr"
+            })
+            assert resp.status_code == 200
+
+    def test_stream_mode_file_not_found(self, client):
+        resp = client.post("/transcribe", json={
+            "file_path": "/nonexistent.mp3", "language": "sr", "output": "stream"
+        })
+        assert resp.status_code == 200
+
+    def test_transcribe_with_time_range(self, client, tmp_path):
+        source = tmp_path / "test.mp3"
+        source.write_bytes(b"fake")
+        tmp_wav = tmp_path / "seg.wav"
+        tmp_wav.write_bytes(b"fake wav")
+        with patch("app.main.engine") as mock_engine, \
+             patch("app.main._extract_segment", return_value=str(tmp_wav)):
             mock_engine._get_model.return_value = None
             resp = client.post("/transcribe", json={
-                "file_path": "/nonexistent.mp3", "language": "sr", "output": "stream"
+                "file_path": str(source), "language": "sr",
+                "start_sec": 10, "end_sec": 20
             })
-            # File doesn't exist so returns error
             assert resp.status_code == 200
 
 

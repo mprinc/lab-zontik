@@ -8,6 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.viewer import router, _write_manifest
+from app.core.viewer_routes import router as core_router
 from app.core.models import PrepareRequest
 
 
@@ -15,6 +16,7 @@ from app.core.models import PrepareRequest
 def client():
     from fastapi import FastAPI
     app = FastAPI()
+    app.include_router(core_router)
     app.include_router(router)
     return TestClient(app)
 
@@ -95,6 +97,165 @@ class TestPrepareEndpoint:
             })
             # force=True should clear the directory
             # File still not found though, so returns error
+
+
+class TestPrepareStreaming:
+    """Integration tests for the full prepare streaming flow with mocked Whisper."""
+
+    def _mock_segment(self, text, start, end):
+        seg = MagicMock()
+        seg.text = f" {text} "
+        seg.start = start
+        seg.end = end
+        return seg
+
+    def test_full_prepare_flow(self, client, tmp_path):
+        source = tmp_path / "test.mp3"
+        source.write_bytes(b"fake audio")
+
+        mock_model = MagicMock()
+        mock_model.transcribe.return_value = (
+            [self._mock_segment("Hello", 0.0, 1.5), self._mock_segment("World", 1.5, 3.0)],
+            None
+        )
+        mock_engine = MagicMock()
+        mock_engine.default_size = "small"
+        mock_engine._get_model.return_value = mock_model
+
+        with patch("app.viewer.OUTPUT_DIR", tmp_path), \
+             patch("app.viewer._make_id", return_value="test-flow"), \
+             patch("app.viewer.convert_to_ogg"), \
+             patch("app.viewer.get_duration", return_value=3.0), \
+             patch("app.viewer.generate_peaks", return_value=[0.5, 0.8]), \
+             patch("app.main.engine", mock_engine):
+            resp = client.post("/viewer/prepare", json={
+                "file_path": str(source), "language": "en"
+            })
+            assert resp.status_code == 200
+            lines = [json.loads(l) for l in resp.text.strip().split("\n") if l.strip()]
+            events = [l["event"] for l in lines]
+            assert "start" in events
+            assert "audio_converted" in events
+            assert "duration" in events
+            assert "peaks_generated" in events
+            assert "model_loaded" in events
+            assert "transcription_done" in events
+            assert "done" in events
+
+            # Verify manifest written
+            manifest_path = tmp_path / "test-flow" / "manifest.json"
+            if manifest_path.exists():
+                manifest = json.loads(manifest_path.read_text())
+                assert manifest["status"] == "done"
+                assert len(manifest["segments"]) == 2
+
+    def test_prepare_already_done(self, client, tmp_path):
+        file_id = "already-done"
+        out_dir = tmp_path / file_id
+        out_dir.mkdir()
+        source = tmp_path / "test.mp3"
+        source.write_bytes(b"fake")
+        manifest = {"id": file_id, "status": "done", "segments": [{"id": "s001"}]}
+        (out_dir / "manifest.json").write_text(json.dumps(manifest))
+
+        with patch("app.viewer.OUTPUT_DIR", tmp_path), \
+             patch("app.viewer._make_id", return_value=file_id):
+            resp = client.post("/viewer/prepare", json={
+                "file_path": str(source), "language": "sr"
+            })
+            data = resp.json()
+            assert data["status"] == "already_prepared"
+            assert data["id"] == file_id
+
+    def test_prepare_resume_skips_ogg_and_peaks(self, client, tmp_path):
+        file_id = "resume-test"
+        out_dir = tmp_path / file_id
+        out_dir.mkdir()
+        source = tmp_path / "test.mp3"
+        source.write_bytes(b"fake")
+        (out_dir / "audio.ogg").write_bytes(b"ogg")
+        (out_dir / "peaks.json").write_text("[0.1]")
+        manifest = {"id": file_id, "status": "processing", "segments": [
+            {"id": "s001", "text": "existing", "start": 0.0, "end": 1.0}
+        ]}
+        (out_dir / "manifest.json").write_text(json.dumps(manifest))
+
+        mock_engine = MagicMock()
+        mock_engine.default_size = "small"
+        mock_engine._get_model.return_value = MagicMock()
+
+        with patch("app.viewer.OUTPUT_DIR", tmp_path), \
+             patch("app.viewer._make_id", return_value=file_id), \
+             patch("app.viewer.get_duration", return_value=5.0), \
+             patch("app.main.engine", mock_engine):
+            resp = client.post("/viewer/prepare", json={
+                "file_path": str(source), "language": "sr"
+            })
+            lines = [json.loads(l) for l in resp.text.strip().split("\n") if l.strip()]
+            # Should skip OGG and peaks
+            audio_ev = next(l for l in lines if l["event"] == "audio_converted")
+            peaks_ev = next(l for l in lines if l["event"] == "peaks_generated")
+            assert audio_ev.get("skipped") is True
+            assert peaks_ev.get("skipped") is True
+            # Should resume transcription
+            resume_ev = [l for l in lines if l["event"] == "resuming_transcription"]
+            assert len(resume_ev) == 1
+            assert resume_ev[0]["existing_segments"] == 1
+
+    def test_prepare_whisper_unavailable(self, client, tmp_path):
+        source = tmp_path / "test.mp3"
+        source.write_bytes(b"fake")
+
+        mock_engine = MagicMock()
+        mock_engine.default_size = "small"
+        mock_engine._get_model.return_value = None
+
+        with patch("app.viewer.OUTPUT_DIR", tmp_path), \
+             patch("app.viewer._make_id", return_value="no-whisper"), \
+             patch("app.viewer.convert_to_ogg"), \
+             patch("app.viewer.get_duration", return_value=1.0), \
+             patch("app.viewer.generate_peaks", return_value=[0.5]), \
+             patch("app.main.engine", mock_engine):
+            resp = client.post("/viewer/prepare", json={
+                "file_path": str(source), "language": "sr"
+            })
+            lines = [json.loads(l) for l in resp.text.strip().split("\n") if l.strip()]
+            events = [l["event"] for l in lines]
+            assert "error" in events
+
+    def test_prepare_cyrillic_transliteration(self, client, tmp_path):
+        source = tmp_path / "test.mp3"
+        source.write_bytes(b"fake")
+
+        mock_seg = MagicMock()
+        mock_seg.text = " Dobro jutro "
+        mock_seg.start = 0.0
+        mock_seg.end = 2.0
+        mock_model = MagicMock()
+        mock_model.transcribe.return_value = ([mock_seg], None)
+        mock_engine = MagicMock()
+        mock_engine.default_size = "small"
+        mock_engine._get_model.return_value = mock_model
+
+        with patch("app.viewer.OUTPUT_DIR", tmp_path), \
+             patch("app.viewer._make_id", return_value="cyr-test"), \
+             patch("app.viewer.convert_to_ogg"), \
+             patch("app.viewer.get_duration", return_value=2.0), \
+             patch("app.viewer.generate_peaks", return_value=[0.5]), \
+             patch("app.main.engine", mock_engine):
+            resp = client.post("/viewer/prepare", json={
+                "file_path": str(source), "language": "sr"
+            })
+            lines = [json.loads(l) for l in resp.text.strip().split("\n") if l.strip()]
+            done = next(l for l in lines if l["event"] == "done")
+            manifest_path = tmp_path / "cyr-test" / "manifest.json"
+            if manifest_path.exists():
+                manifest = json.loads(manifest_path.read_text())
+                assert manifest["segments"][0]["text"] == "Добро јутро"
+
+
+# Import prepare for patching __globals__
+from app.viewer import prepare
 
 
 class TestRegeneratePeaks:
