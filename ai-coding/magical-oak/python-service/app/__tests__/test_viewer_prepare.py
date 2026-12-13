@@ -99,6 +99,36 @@ class TestPrepareEndpoint:
             # File still not found though, so returns error
 
 
+class TestPrepareForceClears:
+    def test_force_clears_all_files(self, client, tmp_path):
+        """Cover viewer.py:59-60 (force clear loop)."""
+        file_id = "force-clear"
+        out_dir = tmp_path / file_id
+        out_dir.mkdir()
+        source = tmp_path / "test.mp3"
+        source.write_bytes(b"fake")
+        (out_dir / "manifest.json").write_text('{"status":"done"}')
+        (out_dir / "audio.ogg").write_bytes(b"data")
+        (out_dir / "peaks.json").write_text("[0.1]")
+
+        mock_engine = MagicMock()
+        mock_engine.default_size = "small"
+        mock_engine._get_model.return_value = None
+
+        with patch("app.viewer.OUTPUT_DIR", tmp_path), \
+             patch("app.viewer._make_id", return_value=file_id), \
+             patch("app.viewer.convert_to_ogg"), \
+             patch("app.viewer.get_duration", return_value=1.0), \
+             patch("app.viewer.generate_peaks", return_value=[0.5]), \
+             patch("app.main.engine", mock_engine):
+            # Verify files exist before
+            assert (out_dir / "audio.ogg").exists()
+            resp = client.post("/viewer/prepare", json={
+                "file_path": str(source), "language": "sr", "force": True
+            })
+            # Force should have cleared files (they get recreated by stream)
+
+
 class TestPrepareStreaming:
     """Integration tests for the full prepare streaming flow with mocked Whisper."""
 

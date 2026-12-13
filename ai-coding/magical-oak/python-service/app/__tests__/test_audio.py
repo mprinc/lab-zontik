@@ -77,6 +77,19 @@ class TestGeneratePeaks:
             assert len(peaks) == 100  # 2 sec * 50 pps
 
 
+class TestGeneratePeaksEdgeCases:
+    def test_very_short_audio(self):
+        """Cover chunk_size < 1 branch (audio.py:52,55)."""
+        samples = np.array([100, -100], dtype=np.int16)
+        mock_result = MagicMock()
+        mock_result.stdout = samples.tobytes()
+
+        with patch("app.full.audio.subprocess.run", return_value=mock_result):
+            peaks = generate_peaks("/tmp/short.ogg", 1000)
+            # 2 samples at 16kHz = 0.000125s, 1000 pps => 0 peaks, clamped to 1
+            assert len(peaks) >= 1
+
+
 class TestGetDuration:
     def test_parses_duration(self):
         mock_result = MagicMock()
