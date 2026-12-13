@@ -66,14 +66,14 @@ class TestDevicesEndpoint:
 
 class TestDiarizer:
     def test_disabled_by_default(self):
-        from app.main import Diarizer
+        from app.full.diarizer import Diarizer
         d = Diarizer()
         assert d.enabled is False
         assert d.label(b"") == "unknown"
 
     def test_enabled_without_token(self):
         with patch.dict("os.environ", {"DIARIZATION": "1"}):
-            from app.main import Diarizer
+            from app.full.diarizer import Diarizer
             d = Diarizer()
             assert d.enabled is True
             assert d.load_error == "PYANNOTE_TOKEN missing"
@@ -81,20 +81,20 @@ class TestDiarizer:
 
 class TestListenManager:
     def test_initial_state(self):
-        from app.main import ListenManager
+        from app.full.listen import ListenManager
         lm = ListenManager()
         assert lm.running is False
         assert lm.transcript_queue is None
         assert lm.config == {}
 
     def test_stop_when_not_running(self):
-        from app.main import ListenManager
+        from app.full.listen import ListenManager
         lm = ListenManager()
         result = lm.stop()
         assert result["status"] == "not_running"
 
     def test_start_without_sounddevice(self):
-        from app.main import ListenManager
+        from app.full.listen import ListenManager
         with patch("app.main.sd", None):
             lm = ListenManager()
             result = lm.start({"device": 0})
