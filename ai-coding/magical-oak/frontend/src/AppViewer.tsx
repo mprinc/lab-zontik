@@ -1,9 +1,11 @@
+import { useEffect } from "react";
 import { Routes, Route, Link, useLocation } from "react-router-dom";
 import { ViewerSelector } from "./components/ViewerSelector";
 import { TranscriptionViewer } from "./components/TranscriptionViewer";
 
 export default function AppViewer() {
   const location = useLocation();
+  useEffect(() => { document.title = "Magic-Oak Viewer"; }, []);
   return (
     <div className="app">
       <nav className="app__nav">

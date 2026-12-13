@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Routes, Route, Link, useLocation } from "react-router-dom";
 import { ViewerSelector } from "./components/ViewerSelector";
 import { TranscriptionViewer } from "./components/TranscriptionViewer";
@@ -5,6 +6,7 @@ import { LiveView } from "./live/LiveView";
 
 export default function App() {
   const location = useLocation();
+  useEffect(() => { document.title = "Magic-Oak Full"; }, []);
   return (
     <div className="app">
       <nav className="app__nav">
