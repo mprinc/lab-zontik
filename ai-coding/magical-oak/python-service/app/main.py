@@ -31,7 +31,9 @@ except Exception:  # pragma: no cover - optional dependency
 
 app = FastAPI()
 
+from app.core.viewer_routes import router as viewer_core_router
 from app.viewer import router as viewer_router
+app.include_router(viewer_core_router)
 app.include_router(viewer_router)
 
 

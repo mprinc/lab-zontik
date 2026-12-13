@@ -227,18 +227,6 @@ def prepare(req: PrepareRequest) -> Any:
     return StreamingResponse(_stream(), media_type="application/x-ndjson")
 
 
-@router.get("/files/{file_id}/{filename}")
-def serve_file(file_id: str, filename: str):
-    file_path = OUTPUT_DIR / file_id / filename
-    if not file_path.is_file():
-        return {"error": "File not found"}
-    media_types = {
-        ".ogg": "audio/ogg",
-        ".json": "application/json",
-    }
-    media_type = media_types.get(file_path.suffix, "application/octet-stream")
-    return FileResponse(file_path, media_type=media_type)
-
 
 ANNOTATE_SYSTEM_PROMPT = """You annotate meeting transcript sentences in Serbian using inline Markdown.
 
@@ -472,24 +460,3 @@ def regenerate_peaks(file_id: str, peaks_per_second: int = 100) -> Dict[str, Any
     return {"status": "done", "peaks_count": len(peaks)}
 
 
-@router.get("/list")
-def list_prepared() -> Dict[str, Any]:
-    if not OUTPUT_DIR.exists():
-        return {"items": []}
-    items = []
-    for d in sorted(OUTPUT_DIR.iterdir()):
-        manifest_path = d / "manifest.json"
-        if manifest_path.exists():
-            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-            items.append({
-                "id": manifest.get("id", d.name),
-                "name": manifest.get("name"),
-                "source": manifest.get("source"),
-                "language": manifest.get("language"),
-                "model": manifest.get("model"),
-                "status": manifest.get("status", "done"),
-                "duration_sec": manifest.get("duration_sec"),
-                "created_at": manifest.get("created_at"),
-                "manifest_url": f"/viewer/files/{d.name}/manifest.json",
-            })
-    return {"items": items}

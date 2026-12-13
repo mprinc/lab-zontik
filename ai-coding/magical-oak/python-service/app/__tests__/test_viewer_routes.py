@@ -9,7 +9,8 @@ from unittest.mock import patch
 import pytest
 from fastapi.testclient import TestClient
 
-from app.viewer import router, OUTPUT_DIR
+from app.core.viewer_routes import router
+from app.core.config import OUTPUT_DIR
 
 
 @pytest.fixture
@@ -56,14 +57,14 @@ def temp_viewer_data(tmp_path):
 
 class TestListPrepared:
     def test_empty_list(self, client, tmp_path):
-        with patch("app.viewer.OUTPUT_DIR", tmp_path):
+        with patch("app.core.viewer_routes.OUTPUT_DIR", tmp_path):
             resp = client.get("/viewer/list")
             assert resp.status_code == 200
             assert resp.json() == {"items": []}
 
     def test_list_with_items(self, client, temp_viewer_data):
         data_dir, test_id, manifest = temp_viewer_data
-        with patch("app.viewer.OUTPUT_DIR", data_dir):
+        with patch("app.core.viewer_routes.OUTPUT_DIR", data_dir):
             resp = client.get("/viewer/list")
             assert resp.status_code == 200
             items = resp.json()["items"]
@@ -76,7 +77,7 @@ class TestListPrepared:
 
     def test_list_excludes_dirs_without_manifest(self, client, tmp_path):
         (tmp_path / "no-manifest").mkdir()
-        with patch("app.viewer.OUTPUT_DIR", tmp_path):
+        with patch("app.core.viewer_routes.OUTPUT_DIR", tmp_path):
             resp = client.get("/viewer/list")
             assert resp.json()["items"] == []
 
@@ -84,7 +85,7 @@ class TestListPrepared:
 class TestServeFile:
     def test_serve_manifest(self, client, temp_viewer_data):
         data_dir, test_id, manifest = temp_viewer_data
-        with patch("app.viewer.OUTPUT_DIR", data_dir):
+        with patch("app.core.viewer_routes.OUTPUT_DIR", data_dir):
             resp = client.get(f"/viewer/files/{test_id}/manifest.json")
             assert resp.status_code == 200
             data = resp.json()
@@ -93,27 +94,27 @@ class TestServeFile:
 
     def test_serve_audio(self, client, temp_viewer_data):
         data_dir, test_id, _ = temp_viewer_data
-        with patch("app.viewer.OUTPUT_DIR", data_dir):
+        with patch("app.core.viewer_routes.OUTPUT_DIR", data_dir):
             resp = client.get(f"/viewer/files/{test_id}/audio.ogg")
             assert resp.status_code == 200
             assert resp.content == b"fake-ogg-data"
 
     def test_serve_peaks(self, client, temp_viewer_data):
         data_dir, test_id, _ = temp_viewer_data
-        with patch("app.viewer.OUTPUT_DIR", data_dir):
+        with patch("app.core.viewer_routes.OUTPUT_DIR", data_dir):
             resp = client.get(f"/viewer/files/{test_id}/peaks.json")
             assert resp.status_code == 200
             assert resp.json() == [0.1, 0.5, 0.3]
 
     def test_serve_nonexistent_file(self, client, temp_viewer_data):
         data_dir, test_id, _ = temp_viewer_data
-        with patch("app.viewer.OUTPUT_DIR", data_dir):
+        with patch("app.core.viewer_routes.OUTPUT_DIR", data_dir):
             resp = client.get(f"/viewer/files/{test_id}/nope.txt")
             assert resp.status_code == 200  # returns JSON error
             assert "error" in resp.json()
 
     def test_serve_nonexistent_id(self, client, tmp_path):
-        with patch("app.viewer.OUTPUT_DIR", tmp_path):
+        with patch("app.core.viewer_routes.OUTPUT_DIR", tmp_path):
             resp = client.get("/viewer/files/bad-id/manifest.json")
             assert resp.status_code == 200
             assert "error" in resp.json()
