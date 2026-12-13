@@ -314,6 +314,13 @@ h1 {
   border-color: var(--accent);
 }
 
+.viewer__copy-status {
+  font-size: 12px;
+  color: var(--accent);
+  margin-left: 8px;
+  vertical-align: middle;
+}
+
 .viewer__meta {
   display: flex;
   gap: 16px;
@@ -478,10 +485,10 @@ h1 {
 }
 
 .segment-list__original {
-  font-size: 11px;
-  color: var(--muted);
-  opacity: 0.5;
-  margin-top: 2px;
+  font-size: 12px;
+  color: #cbd5e1;
+  opacity: 0.7;
+  margin-top: 3px;
 }
 
 .segment-list__diff-word {
