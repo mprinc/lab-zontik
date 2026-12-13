@@ -1,4 +1,4 @@
-<!-- Synced with commit: 8723852 + uncommitted -->
+<!-- Synced with commit: 46ca3c3 -->
 # Magical Oak
 
 Real-time, bidirectional speech translation for macOS with two concurrent audio streams. Also includes an offline **Transcription Viewer** for reviewing, normalizing, and annotating audio recordings.
@@ -40,6 +40,11 @@ npm run dev
 
 Or use the tmux script: `source scripts/dev/tmux.sh`
 
+### Viewer-only mode
+```bash
+source scripts/dev/tmux-viewer.sh   # ports 8112 (backend) + 8113 (frontend)
+```
+
 ## Quick Start (Docker)
 ```bash
 # Build
@@ -71,6 +76,11 @@ Offline audio transcription with:
 - **LLM annotation** — highlight key topics, decisions, actions using Markdown
 - **Resume support** — all long-running operations can be interrupted and resumed
 - **Segment navigation** — click to seek, auto-follow, copy to clipboard
+- **Export** — Markdown (clipboard + file) and HTML with styled annotations
+- **Viewer-only mode** — lightweight deployment without Whisper/LLM dependencies
+
+### Testing
+- **137 tests**, 96% code coverage (`PYTHONPATH=. pytest app/__tests__/ -v`)
 
 ## Notes
 - Audio routing from Zoom or other apps is handled via virtual devices like Soundflower or BlackHole.

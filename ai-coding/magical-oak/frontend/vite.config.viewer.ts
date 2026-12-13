@@ -10,14 +10,14 @@ export default defineConfig({
   },
   server: {
     host: true,
-    port: 8103,
+    port: 8113,
     proxy: {
       "/viewer/files": {
-        target: "http://localhost:8102",
+        target: "http://localhost:8112",
         changeOrigin: true,
       },
       "/viewer/list": {
-        target: "http://localhost:8102",
+        target: "http://localhost:8112",
         changeOrigin: true,
       },
     },

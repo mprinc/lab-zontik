@@ -1,4 +1,4 @@
-<!-- Synced with commit: 8723852 + uncommitted -->
+<!-- Synced with commit: 46ca3c3 -->
 # Python Whisper Service
 
 This service exposes a WebSocket API for streaming audio transcription, plus a Viewer API for offline transcription, normalization, and annotation.
@@ -99,6 +99,24 @@ curl -X POST http://localhost:8102/models/load \
 ```
 
 Once loaded, the model appears in `GET /models` and can be used in `/transcribe` via `"model": "<name>"`.
+
+## Viewer-only mode
+
+Lightweight deployment without Whisper/numpy/httpx — serves only pre-processed transcriptions:
+
+```bash
+uvicorn app.main_viewer:app --host 0.0.0.0 --port 8112
+```
+
+Minimal dependencies: `pip install -r requirements-viewer.txt`
+
+## Testing
+
+```bash
+PYTHONPATH=. pytest app/__tests__/ -v
+```
+
+137 tests, 96% coverage. Coverage report: `PYTHONPATH=. coverage run --source=app -m pytest && coverage report`
 
 ## Health check
 

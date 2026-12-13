@@ -1,4 +1,4 @@
-<!-- Synced with commit: 8723852 + uncommitted -->
+<!-- Synced with commit: 46ca3c3 -->
 # TypeScript API Service
 
 This service exposes a typed REST API (OpenAPI + Swagger UI) and streams transcript events to the frontend. It also bridges to the Python Whisper service and calls OpenAI for translations.

@@ -1,4 +1,4 @@
-<!-- Synced with commit: 8723852 + uncommitted -->
+<!-- Synced with commit: 46ca3c3 -->
 # Magical Oak - Architecture
 
 ## High-Level Architecture
@@ -11,7 +11,7 @@ This separation keeps audio/ML processing isolated, while the API layer owns orc
 
 ## Components
 
-### 1) Python Whisper Service (port 8102)
+### 1) Python Whisper Service (port 8102 full, 8112 viewer-only)
 - Responsibilities:
   - Accept streaming audio over WebSocket.
   - Run Whisper transcription per stream (live) or per file (offline).
@@ -25,6 +25,12 @@ This separation keeps audio/ML processing isolated, while the API layer owns orc
   - ffmpeg for audio conversion (OGG Opus) and segment extraction
   - numpy for waveform peaks generation
   - httpx for LLM Proxy calls
+- Modular structure:
+  - `app/core/` — shared (viewer_routes, config, models, cyrillic) — both modes
+  - `app/full/` — processing (whisper_engine, audio, llm_client, diarizer, listen) — full only
+  - `app/main.py` — full entrypoint
+  - `app/main_viewer.py` — viewer-only entrypoint (no heavy dependencies)
+- Testing: 137 tests, 96% coverage
 
 ### 2) TypeScript API Service (port 8101, Hono)
 - Responsibilities:
@@ -39,10 +45,11 @@ This separation keeps audio/ML processing isolated, while the API layer owns orc
   - OpenAI SDK
   - WebSocket client to Python service
 
-### 3) React Frontend (port 8103)
+### 3) React Frontend (port 8103 full, 8113 viewer-only)
 - Responsibilities:
   - **Live Streams**: Display two independent, real-time transcript timelines with TTS.
   - **Transcription Viewer**: Waveform player + clickable segment list with annotations.
+  - **Export**: MD (clipboard + file) and HTML with styled annotations.
   - Handle reconnects gracefully.
 - Technology:
   - React 18 + Vite + TypeScript
