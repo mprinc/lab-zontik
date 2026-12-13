@@ -1,6 +1,7 @@
 """Tests for viewer utility functions: _lat_to_cyr, _make_id."""
 
-from app.viewer import _lat_to_cyr, _make_id
+from app.core.cyrillic import lat_to_cyr as _lat_to_cyr
+from app.core.config import make_id as _make_id
 
 
 class TestLatToCyr:

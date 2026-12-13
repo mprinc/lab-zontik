@@ -1,4 +1,3 @@
-import hashlib
 import json
 import logging
 import os
@@ -11,69 +10,14 @@ import numpy as np
 import httpx
 from fastapi import APIRouter
 from fastapi.responses import FileResponse, StreamingResponse
-from pydantic import BaseModel
+
+from app.core.cyrillic import lat_to_cyr as _lat_to_cyr
+from app.core.config import OUTPUT_DIR, make_id as _make_id, LLM_PROXY_URL, LLM_DEFAULT_PROVIDER, LLM_DEFAULT_MODEL
+from app.core.models import PrepareRequest, LLMBatchRequest
 
 logger = logging.getLogger("magical-oak.viewer")
 
 router = APIRouter(prefix="/viewer")
-
-_LAT_TO_CYR = {
-    "a": "а", "b": "б", "v": "в", "g": "г", "d": "д", "đ": "ђ", "e": "е",
-    "ž": "ж", "z": "з", "i": "и", "j": "ј", "k": "к", "l": "л", "lj": "љ",
-    "m": "м", "n": "н", "nj": "њ", "o": "о", "p": "п", "r": "р", "s": "с",
-    "t": "т", "ć": "ћ", "u": "у", "f": "ф", "h": "х", "c": "ц", "č": "ч",
-    "dž": "џ", "š": "ш",
-    "A": "А", "B": "Б", "V": "В", "G": "Г", "D": "Д", "Đ": "Ђ", "E": "Е",
-    "Ž": "Ж", "Z": "З", "I": "И", "J": "Ј", "K": "К", "L": "Л", "Lj": "Љ",
-    "M": "М", "N": "Н", "Nj": "Њ", "O": "О", "P": "П", "R": "Р", "S": "С",
-    "T": "Т", "Ć": "Ћ", "U": "У", "F": "Ф", "H": "Х", "C": "Ц", "Č": "Ч",
-    "Dž": "Џ", "Š": "Ш",
-}
-# Digraphs first (longest match)
-_LAT_DIGRAPHS = ["Dž", "dž", "Lj", "lj", "Nj", "nj"]
-
-
-def _lat_to_cyr(text: str) -> str:
-    result = []
-    i = 0
-    while i < len(text):
-        matched = False
-        for dg in _LAT_DIGRAPHS:
-            if text[i:i+len(dg)] == dg:
-                result.append(_LAT_TO_CYR[dg])
-                i += len(dg)
-                matched = True
-                break
-        if not matched:
-            ch = text[i]
-            result.append(_LAT_TO_CYR.get(ch, ch))
-            i += 1
-    return "".join(result)
-
-OUTPUT_DIR = Path(__file__).resolve().parent.parent / "viewer_data"
-
-
-def _make_id(file_path: str, model: str = "") -> str:
-    key = f"{file_path}::{model}" if model else file_path
-    return hashlib.sha256(key.encode()).hexdigest()[:12]
-
-
-class PrepareRequest(BaseModel):
-    file_path: str
-    language: str = "sr"
-    model: Optional[str] = None
-    name: Optional[str] = None
-    start_sec: Optional[float] = None
-    end_sec: Optional[float] = None
-    peaks_per_second: int = 100
-    force: bool = False
-
-
-class PrepareResponse(BaseModel):
-    id: str
-    status: str
-    output_dir: str
-    manifest_url: str
 
 
 def _convert_to_ogg(src: str, dst: str, start_sec: Optional[float] = None, end_sec: Optional[float] = None) -> None:
@@ -296,10 +240,6 @@ def serve_file(file_id: str, filename: str):
     return FileResponse(file_path, media_type=media_type)
 
 
-LLM_PROXY_URL = os.environ.get("LLM_PROXY_URL", "http://localhost:5054")
-LLM_DEFAULT_PROVIDER = os.environ.get("LLM_PROVIDER", "ollama")
-LLM_DEFAULT_MODEL = os.environ.get("LLM_MODEL", "llama3:70b")
-
 ANNOTATE_SYSTEM_PROMPT = """You annotate meeting transcript sentences in Serbian using inline Markdown.
 
 EVERY sentence has a main topic/focus — always highlight it. Use these markers:
@@ -354,14 +294,6 @@ Context after.
 Example output:
 сече, стабла, крошње,
 Аутоматски ће он бити изабран за то."""
-
-
-class LLMBatchRequest(BaseModel):
-    provider: Optional[str] = None
-    model: Optional[str] = None
-    batch_size: int = 10
-    context_size: int = 5
-    force: bool = False
 
 
 def _llm_batch(
