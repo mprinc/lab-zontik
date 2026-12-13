@@ -344,6 +344,69 @@ class TestCustomLoadedModels:
             assert models["custom-model"]["loaded"] is True
 
 
+class TestDevicesWithSd:
+    def test_devices_with_sounddevice(self, client):
+        mock_sd = MagicMock()
+        mock_sd.query_devices.return_value = [
+            {"name": "Built-in Mic", "max_input_channels": 2, "default_samplerate": 44100.0}
+        ]
+        mock_sd.default.device = [0, 1]
+        with patch("app.main.sd", mock_sd):
+            resp = client.get("/devices")
+            data = resp.json()
+            assert data["available"] is True
+            assert len(data["devices"]) == 1
+            assert data["defaultInput"] == 0
+
+    def test_devices_default_error(self, client):
+        mock_sd = MagicMock()
+        mock_sd.query_devices.return_value = []
+        mock_sd.default.device.__getitem__ = MagicMock(side_effect=Exception("no default"))
+        with patch("app.main.sd", mock_sd):
+            resp = client.get("/devices")
+            data = resp.json()
+            assert data["available"] is True
+            assert data["defaultInput"] is None
+
+
+class TestListenStartEndpoint:
+    def test_listen_start_builds_config(self, client):
+        with patch("app.main.listener") as mock_listener:
+            mock_listener.start.return_value = {"status": "started"}
+            resp = client.post("/listen/start", json={
+                "device": 2, "sampleRate": 44100, "channels": 1
+            })
+            assert resp.status_code == 200
+            call_config = mock_listener.start.call_args[0][0]
+            assert call_config["device"] == 2
+            assert call_config["sampleRate"] == 44100
+
+
+    # WebSocket тестови (ws_transcribe, ws_listen) захтијевају async WS клијент
+    # јер ws_transcribe користи `await websocket.receive()` паттерн
+    # који не ради са TestClient sync websocket. Потребан httpx-ws или websockets.
+
+
+class TestViewerPrepareOffset:
+    def test_transcribe_with_offset(self, client, tmp_path):
+        source = tmp_path / "test.mp3"
+        source.write_bytes(b"fake")
+        mock_seg = MagicMock(text=" Test ", start=5.0, end=10.0, words=None)
+        mock_model = MagicMock()
+        mock_model.transcribe.return_value = ([mock_seg], None)
+        with patch("app.main.engine") as mock_engine, \
+             patch("app.main._extract_segment", return_value=str(source)):
+            mock_engine._get_model.return_value = mock_model
+            mock_engine.default_size = "small"
+            resp = client.post("/transcribe", json={
+                "file_path": str(source), "language": "sr",
+                "timestamps": "sentences", "start_sec": 30
+            })
+            data = resp.json()
+            assert data["segments"][0]["start"] == 35.0
+            assert data["segments"][0]["end"] == 40.0
+
+
 class TestBuildTranscriptEvents:
     def test_empty_audio(self):
         from app.main import build_transcript_events
