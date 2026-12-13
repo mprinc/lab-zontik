@@ -161,25 +161,27 @@ def llm_stream(file_id: str, req: LLMBatchRequest, system_prompt: str,
     def _stream():
         t0 = time.time()
         total = len(segments)
+        already_done = sum(1 for s in segments if target_field in s)
+        remaining_segments = total - already_done
 
-        skip = 0
-        for s in segments:
-            if target_field in s:
-                skip += 1
-            else:
-                break
-        start_from = (skip // req.batch_size) * req.batch_size
-        remaining = total - start_from
-        total_batches = (remaining + req.batch_size - 1) // req.batch_size
+        # Count batches that actually need work
+        batches_to_process = 0
+        for batch_start in range(0, total, req.batch_size):
+            batch_end = min(batch_start + req.batch_size, total)
+            if not all(target_field in segments[i] for i in range(batch_start, batch_end)):
+                batches_to_process += 1
 
         yield json.dumps({"event": "start", "total_segments": total,
-                          "already_done": skip, "resuming_from": start_from,
-                          "total_batches": total_batches}) + "\n"
+                          "already_done": already_done,
+                          "remaining_segments": remaining_segments,
+                          "batches_to_process": batches_to_process}) + "\n"
 
         batches_done = 0
-        for batch_start in range(start_from, total, req.batch_size):
+        segments_processed = already_done
+        for batch_start in range(0, total, req.batch_size):
             batch_end = min(batch_start + req.batch_size, total)
 
+            # Skip batch if ALL segments already have target field
             if all(target_field in segments[i] for i in range(batch_start, batch_end)):
                 continue
 
@@ -188,26 +190,30 @@ def llm_stream(file_id: str, req: LLMBatchRequest, system_prompt: str,
                     segments, batch_start, req.batch_size, req.context_size,
                     req.provider, req.model, system_prompt, text_field
                 )
+                newly_done = 0
                 for i, result_text in enumerate(results):
                     idx = batch_start + i
-                    if result_text:
+                    if result_text and target_field not in segments[idx]:
                         segments[idx][target_field] = result_text
+                        newly_done += 1
+                segments_processed += newly_done
                 batches_done += 1
                 elapsed = time.time() - t0
                 avg_per_batch = elapsed / batches_done
-                remaining_batches = total_batches - batches_done
+                remaining_batches = batches_to_process - batches_done
                 eta_sec = avg_per_batch * remaining_batches
+                percent = round(segments_processed / total * 100, 1)
                 yield json.dumps({
                     "event": "progress",
-                    "done": batch_end,
+                    "done": segments_processed,
                     "total": total,
-                    "percent": round(batch_end / total * 100, 1),
+                    "percent": percent,
                     "batch": batches_done,
-                    "total_batches": total_batches,
+                    "batches_to_process": batches_to_process,
                     "elapsed_sec": round(elapsed, 1),
                     "avg_batch_sec": round(avg_per_batch, 1),
                     "eta_min": round(eta_sec / 60, 1),
-                    "total_est_min": round(avg_per_batch * total_batches / 60, 1),
+                    "total_est_min": round(avg_per_batch * batches_to_process / 60, 1),
                 }) + "\n"
 
                 manifest_path.write_text(

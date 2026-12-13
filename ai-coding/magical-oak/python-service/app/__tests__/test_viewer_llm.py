@@ -68,10 +68,9 @@ class TestResumeLogic:
 
             start_event = lines[0]
             assert start_event["already_done"] == 10
-            assert start_event["resuming_from"] == 10
 
-            # Should only process remaining 15, not all 25
-            assert mock_batch.call_count == 2  # batch 10-19, batch 20-24
+            # Should only process remaining 15 (batch 10-19 and 20-24), skip batch 0-9
+            assert mock_batch.call_count == 2
 
     def test_force_reprocesses_all(self, client, manifest_dir):
         data_dir, test_id = manifest_dir
