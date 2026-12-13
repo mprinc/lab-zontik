@@ -1,12 +1,10 @@
 import json
 import logging
 import os
-import subprocess
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-import numpy as np
 import httpx
 from fastapi import APIRouter
 from fastapi.responses import FileResponse, StreamingResponse
@@ -14,59 +12,11 @@ from fastapi.responses import FileResponse, StreamingResponse
 from app.core.cyrillic import lat_to_cyr as _lat_to_cyr
 from app.core.config import OUTPUT_DIR, make_id as _make_id, LLM_PROXY_URL, LLM_DEFAULT_PROVIDER, LLM_DEFAULT_MODEL
 from app.core.models import PrepareRequest, LLMBatchRequest
+from app.full.audio import convert_to_ogg, generate_peaks, get_duration
 
 logger = logging.getLogger("magical-oak.viewer")
 
 router = APIRouter(prefix="/viewer")
-
-
-def _convert_to_ogg(src: str, dst: str, start_sec: Optional[float] = None, end_sec: Optional[float] = None) -> None:
-    cmd = ["ffmpeg", "-y"]
-    if start_sec is not None:
-        cmd += ["-ss", str(start_sec)]
-    cmd += ["-i", src]
-    if end_sec is not None:
-        t_val = end_sec - (start_sec or 0)
-        cmd += ["-t", str(t_val)]
-    cmd += ["-c:a", "libopus", "-b:a", "48k", "-ac", "1", dst]
-    subprocess.run(cmd, capture_output=True, check=True)
-
-
-def _generate_peaks(src: str, peaks_per_second: int) -> List[float]:
-    """Decode audio to raw PCM via ffmpeg, return interleaved min/max peaks for wavesurfer."""
-    sample_rate = 16000
-    result = subprocess.run(
-        ["ffmpeg", "-i", src, "-f", "s16le", "-ac", "1", "-ar", str(sample_rate), "-"],
-        capture_output=True, check=True,
-    )
-    samples = np.frombuffer(result.stdout, dtype=np.int16).astype(np.float32)
-    if len(samples) == 0:
-        return []
-    samples = samples / 32768.0
-    duration_sec = len(samples) / sample_rate
-    total_peaks = int(duration_sec * peaks_per_second)
-    if total_peaks < 1:
-        total_peaks = 1
-    chunk_size = len(samples) // total_peaks
-    if chunk_size < 1:
-        chunk_size = 1
-    peaks = []
-    for i in range(total_peaks):
-        start = i * chunk_size
-        end = min(start + chunk_size, len(samples))
-        chunk = samples[start:end]
-        # Max absolute amplitude — wavesurfer mirrors automatically
-        peaks.append(round(float(np.max(np.abs(chunk))), 4))
-    return peaks
-
-
-def _get_duration(src: str) -> float:
-    result = subprocess.run(
-        ["ffprobe", "-v", "quiet", "-show_entries", "format=duration",
-         "-of", "default=noprint_wrappers=1:nokey=1", src],
-        capture_output=True, check=True,
-    )
-    return float(result.stdout.strip())
 
 
 def _write_manifest(manifest_path: Path, file_id: str, req, src: Path,
@@ -147,20 +97,20 @@ def prepare(req: PrepareRequest) -> Any:
         # 1. Convert to OGG (skip if exists)
         if not has_ogg:
             logger.info("Converting '%s' to OGG...", src.name)
-            _convert_to_ogg(str(src), str(ogg_path), req.start_sec, req.end_sec)
+            convert_to_ogg(str(src), str(ogg_path), req.start_sec, req.end_sec)
             yield json.dumps({"event": "audio_converted", "elapsed_sec": round(time.time() - t0, 1)}) + "\n"
         else:
             yield json.dumps({"event": "audio_converted", "skipped": True}) + "\n"
 
         # 2. Get duration
-        duration = _get_duration(str(ogg_path))
+        duration = get_duration(str(ogg_path))
         yield json.dumps({"event": "duration", "duration_sec": round(duration, 2),
                           "elapsed_sec": round(time.time() - t0, 1)}) + "\n"
 
         # 3. Generate peaks (skip if exists)
         if not has_peaks:
             logger.info("Generating peaks...")
-            peaks = _generate_peaks(str(ogg_path), req.peaks_per_second)
+            peaks = generate_peaks(str(ogg_path), req.peaks_per_second)
             peaks_path.write_text(json.dumps(peaks), encoding="utf-8")
             yield json.dumps({"event": "peaks_generated", "count": len(peaks),
                               "elapsed_sec": round(time.time() - t0, 1)}) + "\n"
@@ -452,7 +402,7 @@ def regenerate_peaks(file_id: str, peaks_per_second: int = 100) -> Dict[str, Any
     source = manifest.get("source", "")
     if not Path(source).is_file():
         return {"error": f"Source file not found: {source}"}
-    peaks = _generate_peaks(source, peaks_per_second)
+    peaks = generate_peaks(source, peaks_per_second)
     peaks_path = out_dir / "peaks.json"
     peaks_path.write_text(json.dumps(peaks), encoding="utf-8")
     manifest["peaks_per_second"] = peaks_per_second
