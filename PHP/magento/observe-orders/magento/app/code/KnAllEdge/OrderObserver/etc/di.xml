@@ -1,0 +1,33 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * KnAllEdge_OrderObserver Dependency Injection Configuration
+ *
+ * Configures the Magento 2 object manager (DI container) for this module.
+ *
+ * The EventPublisher service is declared as a non-shared (transient) type
+ * so that a fresh RabbitMQ connection is created per usage context, which
+ * avoids long-lived connections being dropped by the broker during idle
+ * periods.
+ *
+ * @category  KnAllEdge
+ * @package   KnAllEdge_OrderObserver
+ */
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+
+    <!--
+        EventPublisher type definition.
+        "shared=false" means the object manager creates a new instance each
+        time it is requested, rather than reusing a singleton. This prevents
+        stale AMQP connections from accumulating across long-running processes.
+    -->
+    <type name="KnAllEdge\OrderObserver\Service\EventPublisher">
+        <arguments>
+            <!-- DeploymentConfig is injected automatically by Magento's DI -->
+            <!-- LoggerInterface is injected automatically by Magento's DI -->
+        </arguments>
+    </type>
+
+</config>

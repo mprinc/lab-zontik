@@ -1,0 +1,44 @@
+# =============================================================================
+# .dockerignore — files excluded from Docker build context
+# =============================================================================
+# These files are NOT copied into the Docker image.
+# This makes builds faster and images smaller.
+
+# Git
+.git
+.gitignore
+
+# IDE
+.idea
+.vscode
+*.swp
+
+# Frontend (runs on host, not in PHP container)
+frontend/node_modules
+frontend/dist
+
+# Documentation (not needed at runtime)
+*.md
+ARCHITECTURE.md
+TECH.md
+TESTS.md
+
+# Docker config (recursive include prevention)
+docker-compose.yml
+Dockerfile
+.dockerignore
+docker/
+
+# Environment files (secrets — never bake into images)
+backend/.env
+
+# Backend development files
+backend/tests
+backend/phpunit.xml
+backend/storage/logs/*
+backend/storage/framework/cache/*
+backend/storage/framework/sessions/*
+backend/storage/framework/views/*
+
+# CI/CD
+.github

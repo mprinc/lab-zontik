@@ -1,0 +1,31 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * KnAllEdge_OrderObserver Module Declaration
+ *
+ * Declares the module and its dependencies within the Magento 2 system.
+ * This module depends on:
+ *   - Magento_Sales:    Provides order and shipment event dispatching.
+ *   - Magento_Checkout: Provides cart and checkout event dispatching.
+ *   - Magento_Wishlist: Provides wishlist event dispatching.
+ *
+ * The sequence entries ensure those core modules are loaded before this
+ * observer module so that all required events and models are available.
+ *
+ * @category  KnAllEdge
+ * @package   KnAllEdge_OrderObserver
+ */
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:Module/etc/module.xsd">
+    <module name="KnAllEdge_OrderObserver" setup_version="1.0.0">
+        <sequence>
+            <!-- Magento_Sales must load first: provides order and shipment models/events -->
+            <module name="Magento_Sales"/>
+            <!-- Magento_Checkout must load first: provides cart and checkout events -->
+            <module name="Magento_Checkout"/>
+            <!-- Magento_Wishlist must load first: provides wishlist events -->
+            <module name="Magento_Wishlist"/>
+        </sequence>
+    </module>
+</config>

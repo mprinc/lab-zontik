@@ -1,0 +1,38 @@
+{
+    "compilerOptions": {
+        "baseUrl": "./",
+        "skipLibCheck": true,
+        "paths": {
+            "@colabo-knalledge/i-core": [
+                "/Users/mprinc/data/development/colabo-zontik/colabo/src/isomorphic/puzzles/knalledge/core"
+            ],
+            "@colabo-knalledge/i-core/*": [
+                "/Users/mprinc/data/development/colabo-zontik/colabo/src/isomorphic/puzzles/knalledge/core/*"
+            ],
+            "@colabo-knalledge/i-core-services": [
+                "/Users/mprinc/data/development/colabo-zontik/colabo/src/isomorphic/puzzles/knalledge/core-services"
+            ],
+            "@colabo-knalledge/i-core-services/*": [
+                "/Users/mprinc/data/development/colabo-zontik/colabo/src/isomorphic/puzzles/knalledge/core-services/*"
+            ],
+            "@colabo-utils/i-notifications": [
+                "/Users/mprinc/data/development/colabo-zontik/colabo/src/isomorphic/dev_puzzles/utils/notifications"
+            ],
+            "@colabo-utils/i-config": [
+                "/Users/mprinc/data/development/colabo-zontik/colabo/src/isomorphic/dev_puzzles/utils/config"
+            ],
+            "@colabo-utils/i-verify": [
+                "/Users/mprinc/data/development/colabo-zontik/colabo/src/isomorphic/dev_puzzles/utils/verify"
+            ],
+            "@colabo-headless/i-core": [
+                "/Users/mprinc/data/development/colabo-zontik/colabo/src/isomorphic/puzzles/headless/core-backend/"
+            ],
+            "@colabo-headless/i-core/*": [
+                "/Users/mprinc/data/development/colabo-zontik/colabo/src/isomorphic/puzzles/headless/core-backend/*"
+            ],
+            "*": [
+                "node_modules/*"
+            ]
+        }
+    }
+}

@@ -1,0 +1,25 @@
+{
+  "name": "magento-order-worker",
+  "version": "1.0.0",
+  "description": "Node.js worker service that consumes Magento order events from RabbitMQ and stores them in KnAllEdge knowledge base",
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "node --trace-warnings --experimental-specifier-resolution=node --loader /Users/mprinc/data/development/colabo-zontik/colabo/src/tools/ts-esm-loader-with-tsconfig-paths.js src/index.ts",
+    "lint": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@colabo-knalledge/i-core": "*",
+    "amqplib": "^0.10.3"
+  },
+  "devDependencies": {
+    "@types/amqplib": "^0.10.4",
+    "@types/node": "^20.11.16",
+    "nodemon": "^3.0.3",
+    "ts-node": "^10.9.2",
+    "tsconfig-paths": "^4.2.0",
+    "typescript": "^5.3.3"
+  }
+}

@@ -1,0 +1,43 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * KnAllEdge_OrderObserver Frontend Event Observers
+ *
+ * Registers observers for frontend-scoped events. These events are only
+ * dispatched during storefront (browser) requests, not in admin or API
+ * contexts.
+ *
+ * Events observed:
+ *   - wishlist_add_product:                  Fired when a customer adds a
+ *                                            product to their wishlist.
+ *   - checkout_cart_add_product_complete:     Fired after a product has been
+ *                                            successfully added to the cart.
+ *   - checkout_submit_before:                Fired just before the checkout
+ *                                            order submission is processed.
+ *
+ * @category  KnAllEdge
+ * @package   KnAllEdge_OrderObserver
+ */
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:Event/etc/events.xsd">
+
+    <!-- Observer: captures wishlist additions and publishes an "add_to_wishlist" event to RabbitMQ -->
+    <event name="wishlist_add_product">
+        <observer name="knalledge_orderobserver_wishlist_add_product"
+                  instance="KnAllEdge\OrderObserver\Observer\WishlistAddProductObserver"/>
+    </event>
+
+    <!-- Observer: captures cart additions and publishes an "add_to_cart" event to RabbitMQ -->
+    <event name="checkout_cart_add_product_complete">
+        <observer name="knalledge_orderobserver_cart_add_product"
+                  instance="KnAllEdge\OrderObserver\Observer\CartAddProductObserver"/>
+    </event>
+
+    <!-- Observer: captures checkout initiation and publishes a "checkout_start" event to RabbitMQ -->
+    <event name="checkout_submit_before">
+        <observer name="knalledge_orderobserver_checkout_start"
+                  instance="KnAllEdge\OrderObserver\Observer\CheckoutStartObserver"/>
+    </event>
+
+</config>

@@ -1,0 +1,32 @@
+{
+  "extends": "./tsconfig.colabo.json",
+  "compilerOptions": {
+    /* Language and Environment — ESNext за компатибилност са Colabo ESM пакетима */
+    "target": "esnext",
+    "module": "esnext",
+    "lib": ["esnext", "dom"],
+
+    /* Module Resolution */
+    "moduleResolution": "node",
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "resolveJsonModule": true,
+    "preserveSymlinks": true,
+
+    /* Type Checking */
+    "strict": true,
+    "noImplicitAny": false,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true,
+    "isolatedModules": false,
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true,
+
+    /* Output */
+    "outDir": "dist",
+    "declaration": true,
+    "sourceMap": true
+  },
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "dist"]
+}

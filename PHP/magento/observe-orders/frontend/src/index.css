@@ -1,0 +1,370 @@
+/**
+ * @file index.css
+ * @description Global styles for the observe-orders frontend.
+ *
+ * Design goals:
+ *   - Clean, minimal, professional appearance
+ *   - Responsive card grid layout
+ *   - Accessible contrast ratios
+ *   - No external CSS framework dependencies
+ */
+
+/* ===================================================================
+   CSS Reset & Base
+   =================================================================== */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  font-size: 16px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  line-height: 1.6;
+  color: #1a1a2e;
+  background-color: #f4f4f8;
+}
+
+/* ===================================================================
+   App Layout
+   =================================================================== */
+
+/* Root wrapper */
+.app {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 1rem;
+}
+
+/* Site header */
+.app__header {
+  text-align: center;
+  padding: 2rem 0 1.5rem;
+  border-bottom: 2px solid #e0e0e6;
+  margin-bottom: 2rem;
+}
+
+.app__title {
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: #16213e;
+}
+
+.app__subtitle {
+  margin-top: 0.25rem;
+  font-size: 1rem;
+  color: #555;
+}
+
+/* Main content area */
+.app__main {
+  padding-bottom: 3rem;
+}
+
+/* ===================================================================
+   UserProductList
+   =================================================================== */
+
+/* Status messages (loading, error, empty) */
+.user-product-list__status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 4rem 1rem;
+  text-align: center;
+  color: #555;
+}
+
+.user-product-list__status--error {
+  color: #b00020;
+}
+
+.user-product-list__error-message {
+  margin-bottom: 1rem;
+  font-weight: 500;
+}
+
+/* Summary line above the grid */
+.user-product-list__summary {
+  margin-bottom: 1rem;
+  font-size: 0.9rem;
+  color: #777;
+}
+
+/* Responsive card grid */
+.user-product-list__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: 1.5rem;
+}
+
+/* ===================================================================
+   UserCard
+   =================================================================== */
+
+.user-card {
+  background: #ffffff;
+  border: 1px solid #e0e0e6;
+  border-radius: 8px;
+  padding: 1.25rem 1.5rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  transition: box-shadow 0.2s ease;
+}
+
+.user-card:hover {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+/* Header */
+.user-card__header {
+  margin-bottom: 1rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid #eee;
+}
+
+.user-card__name {
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: #16213e;
+}
+
+.user-card__email {
+  font-size: 0.85rem;
+  color: #666;
+  margin-top: 0.15rem;
+}
+
+.user-card__magento-id {
+  display: inline-block;
+  margin-top: 0.35rem;
+  font-size: 0.75rem;
+  color: #999;
+  background: #f0f0f5;
+  padding: 0.1rem 0.5rem;
+  border-radius: 4px;
+}
+
+/* Section titles inside the card */
+.user-card__section-title {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #333;
+  margin-bottom: 0.5rem;
+}
+
+/* Products table */
+.user-card__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  margin-bottom: 0.5rem;
+}
+
+.user-card__table th {
+  text-align: left;
+  padding: 0.4rem 0.5rem;
+  border-bottom: 2px solid #e0e0e6;
+  font-weight: 600;
+  color: #444;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.user-card__table td {
+  padding: 0.35rem 0.5rem;
+  border-bottom: 1px solid #f0f0f5;
+  color: #333;
+}
+
+.user-card__price-col {
+  text-align: right;
+}
+
+.user-card__sku {
+  font-family: "SF Mono", "Fira Code", "Fira Mono", Menlo, Consolas, monospace;
+  font-size: 0.8rem;
+  color: #555;
+}
+
+.user-card__total-label {
+  text-align: right;
+  font-weight: 600;
+  color: #333;
+}
+
+.user-card__total-value {
+  font-weight: 700;
+  color: #16213e;
+}
+
+.user-card__no-products {
+  font-size: 0.85rem;
+  color: #999;
+  font-style: italic;
+}
+
+/* Products section */
+.user-card__products {
+  margin-bottom: 1rem;
+}
+
+/* Events section */
+.user-card__events {
+  margin-top: 0.5rem;
+}
+
+/* ===================================================================
+   EventTimeline
+   =================================================================== */
+
+.event-timeline__empty {
+  font-size: 0.85rem;
+  color: #999;
+  font-style: italic;
+}
+
+/* Toggle button */
+.event-timeline__toggle {
+  display: inline-block;
+  background: #f0f0f5;
+  border: 1px solid #d0d0d8;
+  border-radius: 4px;
+  padding: 0.3rem 0.75rem;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: #444;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.event-timeline__toggle:hover {
+  background: #e4e4ec;
+  border-color: #b0b0be;
+}
+
+/* Event list */
+.event-timeline__list {
+  list-style: none;
+  margin-top: 0.6rem;
+  padding-left: 0.75rem;
+  border-left: 2px solid #d0d0d8;
+}
+
+.event-timeline__item {
+  position: relative;
+  padding: 0.4rem 0 0.4rem 0.75rem;
+  font-size: 0.82rem;
+  color: #444;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+
+/* Dot on the timeline rail */
+.event-timeline__item::before {
+  content: "";
+  position: absolute;
+  left: -0.375rem;
+  top: 0.65rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  background: #6c63ff;
+  border-radius: 50%;
+}
+
+/* Event type badge */
+.event-timeline__type {
+  background: #eae8ff;
+  color: #4a42d1;
+  padding: 0.05rem 0.45rem;
+  border-radius: 3px;
+  font-weight: 600;
+  font-size: 0.78rem;
+}
+
+/* Timestamp */
+.event-timeline__time {
+  color: #888;
+  font-size: 0.78rem;
+}
+
+/* Order details */
+.event-timeline__order {
+  color: #555;
+  font-size: 0.78rem;
+}
+
+/* ===================================================================
+   Buttons
+   =================================================================== */
+
+.btn {
+  display: inline-block;
+  padding: 0.5rem 1.25rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.btn--retry {
+  background: #6c63ff;
+  color: #fff;
+}
+
+.btn--retry:hover {
+  background: #5a52e0;
+}
+
+/* ===================================================================
+   Loading Spinner
+   =================================================================== */
+
+.spinner {
+  width: 2rem;
+  height: 2rem;
+  border: 3px solid #e0e0e6;
+  border-top-color: #6c63ff;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  margin-bottom: 1rem;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ===================================================================
+   Responsive Adjustments
+   =================================================================== */
+
+@media (max-width: 480px) {
+  .user-product-list__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .user-card {
+    padding: 1rem;
+  }
+
+  .app__title {
+    font-size: 1.4rem;
+  }
+}

@@ -1,0 +1,23 @@
+{
+    "name": "knalledge/module-order-observer",
+    "description": "Magento 2 module that observes order-lifecycle events (wishlist, cart, checkout, order, shipment) and publishes them to RabbitMQ for downstream consumption.",
+    "type": "magento2-module",
+    "version": "1.0.0",
+    "license": "proprietary",
+    "require": {
+        "php": ">=7.4",
+        "magento/framework": "*",
+        "magento/module-sales": "*",
+        "magento/module-checkout": "*",
+        "magento/module-wishlist": "*",
+        "php-amqplib/php-amqplib": "^3.0"
+    },
+    "autoload": {
+        "files": [
+            "registration.php"
+        ],
+        "psr-4": {
+            "KnAllEdge\\OrderObserver\\": ""
+        }
+    }
+}

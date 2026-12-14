@@ -1,0 +1,24 @@
+{
+  "name": "observe-orders-frontend",
+  "version": "1.0.0",
+  "description": "React frontend that displays users and their purchased products from KnAllEdge knowledge base",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@colabo-knalledge/i-core": "*",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.3.3",
+    "@types/react": "^18.2.48",
+    "@types/react-dom": "^18.2.18",
+    "vite": "^5.0.12",
+    "@vitejs/plugin-react": "^4.2.1"
+  }
+}

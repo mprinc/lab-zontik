@@ -1,0 +1,36 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * KnAllEdge_OrderObserver Global Event Observers
+ *
+ * Registers observers for globally-scoped events. These events fire in
+ * every application area (frontend, adminhtml, REST/SOAP API, cron, CLI)
+ * so that order-lifecycle messages are published regardless of how the
+ * order was created or updated.
+ *
+ * Events observed:
+ *   - sales_order_place_after:              Fired after an order has been
+ *                                           successfully placed.
+ *   - sales_order_shipment_save_after:      Fired after a shipment record
+ *                                           has been saved against an order.
+ *
+ * @category  KnAllEdge
+ * @package   KnAllEdge_OrderObserver
+ */
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:Event/etc/events.xsd">
+
+    <!-- Observer: captures completed orders and publishes an "order_complete" event to RabbitMQ -->
+    <event name="sales_order_place_after">
+        <observer name="knalledge_orderobserver_order_complete"
+                  instance="KnAllEdge\OrderObserver\Observer\OrderCompleteObserver"/>
+    </event>
+
+    <!-- Observer: captures shipment saves and publishes a "shipment" event to RabbitMQ -->
+    <event name="sales_order_shipment_save_after">
+        <observer name="knalledge_orderobserver_shipment"
+                  instance="KnAllEdge\OrderObserver\Observer\ShipmentObserver"/>
+    </event>
+
+</config>

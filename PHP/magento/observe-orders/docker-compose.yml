@@ -1,0 +1,117 @@
+# Docker Compose конфигурација за Magento 2 развојно окружење
+# Укључује све сервисе потребне за рад Magento-а и интеграцију са RabbitMQ
+#
+# Сервиси:
+# - nginx: Web сервер (реверзни прокси ка PHP-FPM)
+# - php-fpm: PHP апликацијски сервер за Magento
+# - db: MariaDB база података
+# - opensearch: Претраживач за каталог производа
+# - redis: Кеш и сесије
+# - rabbitmq: Ред порука за проследјивање догађаја
+#
+# Покретање: docker compose up -d
+# Заустављање: docker compose down
+
+services:
+  # ──────────────────────────────────────────────────
+  # Nginx - Web сервер / реверзни прокси
+  # Прослеђује HTTP захтјеве на PHP-FPM контејнер
+  # ──────────────────────────────────────────────────
+  nginx:
+    image: nginx:1.24-alpine
+    ports:
+      - "80:80"
+    volumes:
+      - magento-data:/var/www/html
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf
+    depends_on:
+      - php-fpm
+    restart: unless-stopped
+
+  # ──────────────────────────────────────────────────
+  # PHP-FPM - Magento 2 апликацијски сервер
+  # Користи markshust/magento-php слику са свим
+  # потребним PHP екстензијама за Magento 2
+  # ──────────────────────────────────────────────────
+  php-fpm:
+    image: markoshust/magento-php:8.3-fpm-2
+    volumes:
+      - magento-data:/var/www/html
+    depends_on:
+      - db
+      - opensearch
+      - redis
+      - rabbitmq
+    environment:
+      - PHP_MEMORY_LIMIT=2G
+    restart: unless-stopped
+
+  # ──────────────────────────────────────────────────
+  # MariaDB - Релациона база података за Magento
+  # Чува каталог, наруџбе, кориснике, итд.
+  # ──────────────────────────────────────────────────
+  db:
+    image: mariadb:11.4
+    ports:
+      - "3306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: magento
+      MYSQL_DATABASE: magento
+      MYSQL_USER: magento
+      MYSQL_PASSWORD: magento
+    volumes:
+      - db-data:/var/lib/mysql
+    restart: unless-stopped
+
+  # ──────────────────────────────────────────────────
+  # OpenSearch - Претраживач за Magento каталог
+  # Замјена за Elasticsearch од Magento 2.4.6+
+  # ──────────────────────────────────────────────────
+  opensearch:
+    image: opensearchproject/opensearch:2.19.0
+    ports:
+      - "9200:9200"
+    environment:
+      - discovery.type=single-node
+      - plugins.security.disabled=true
+      - OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m
+    volumes:
+      - opensearch-data:/usr/share/opensearch/data
+    restart: unless-stopped
+
+  # ──────────────────────────────────────────────────
+  # Redis - Кеш и складиште сесија
+  # Magento га користи за full-page cache и сесије
+  # ──────────────────────────────────────────────────
+  redis:
+    image: redis:7.2-alpine
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
+
+  # ──────────────────────────────────────────────────
+  # RabbitMQ - Ред порука
+  # Прима догађаје из Magento Observer-а (JSON)
+  # Node.js worker их конзумира из реда
+  # Management UI доступан на порту 15672
+  # ──────────────────────────────────────────────────
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    ports:
+      - "5672:5672"     # AMQP протокол
+      - "15672:15672"   # Management UI (guest/guest)
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    restart: unless-stopped
+
+# ──────────────────────────────────────────────────
+# Именовани волумени за перзистенцију података
+# ──────────────────────────────────────────────────
+volumes:
+  magento-data:
+  db-data:
+  opensearch-data:
+  rabbitmq-data:
