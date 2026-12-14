@@ -81,8 +81,12 @@ def llm_batch(
     model: Optional[str],
     system_prompt: str,
     text_field: str = "text",
+    target_field: Optional[str] = None,
 ) -> List[str]:
     """@brief Send a batch of segments with context to LLM proxy.
+
+    Only segments without target_field are marked for processing (>>>).
+    Already-processed segments in the batch range serve as context.
 
     @param segments All segments from manifest
     @param start_idx Index of first segment to process
@@ -92,17 +96,22 @@ def llm_batch(
     @param model Model name
     @param system_prompt System prompt for the LLM
     @param text_field Which segment field to read text from
-    @returns List of processed text strings
+    @param target_field If set, only mark segments missing this field with >>>
+    @returns List of processed text strings (only for segments that were marked)
     """
     context_before = max(0, start_idx - context_size)
     end_idx = min(start_idx + batch_size, len(segments))
     context_after = min(end_idx + context_size, len(segments))
 
     lines = []
+    target_indices = []
     for i in range(context_before, context_after):
         text = segments[i].get(text_field) or segments[i]["text"]
-        if start_idx <= i < end_idx:
+        in_batch = start_idx <= i < end_idx
+        needs_processing = in_batch and (target_field is None or target_field not in segments[i])
+        if needs_processing:
             lines.append(f">>> {text} <<<")
+            target_indices.append(i)
         else:
             lines.append(text)
 
@@ -128,11 +137,18 @@ def llm_batch(
     result_text = data.get("content") or data.get("choices", [{}])[0].get("message", {}).get("content", "")
     result_lines = [l.strip() for l in result_text.strip().split("\n") if l.strip()]
 
-    expected = end_idx - start_idx
+    expected = len(target_indices)
     if len(result_lines) < expected:
         result_lines.extend([""] * (expected - len(result_lines)))
 
-    return result_lines[:expected]
+    # Map results back to segment indices
+    result_map: Dict[int, str] = {}
+    for j, idx in enumerate(target_indices):
+        if j < len(result_lines):
+            result_map[idx] = result_lines[j]
+
+    # Return list aligned to batch range (empty for already-processed)
+    return [(result_map.get(i, "") if i in result_map else "") for i in range(start_idx, end_idx)]
 
 
 def llm_stream(file_id: str, req: LLMBatchRequest, system_prompt: str,
@@ -164,12 +180,24 @@ def llm_stream(file_id: str, req: LLMBatchRequest, system_prompt: str,
         already_done = sum(1 for s in segments if target_field in s)
         remaining_segments = total - already_done
 
-        # Count batches that actually need work
-        batches_to_process = 0
-        for batch_start in range(0, total, req.batch_size):
-            batch_end = min(batch_start + req.batch_size, total)
-            if not all(target_field in segments[i] for i in range(batch_start, batch_end)):
-                batches_to_process += 1
+        # Group consecutive unprocessed segments into batches
+        todo_indices = [i for i in range(total) if target_field not in segments[i]]
+
+        # Split into groups of consecutive indices (gap > 1 = new group)
+        consecutive_groups: List[List[int]] = []
+        for idx in todo_indices:
+            if consecutive_groups and idx == consecutive_groups[-1][-1] + 1:
+                consecutive_groups[-1].append(idx)
+            else:
+                consecutive_groups.append([idx])
+
+        # Further split large groups into batch_size chunks
+        batches: List[List[int]] = []
+        for group in consecutive_groups:
+            for i in range(0, len(group), req.batch_size):
+                batches.append(group[i:i + req.batch_size])
+
+        batches_to_process = len(batches)
 
         yield json.dumps({"event": "start", "total_segments": total,
                           "already_done": already_done,
@@ -178,17 +206,17 @@ def llm_stream(file_id: str, req: LLMBatchRequest, system_prompt: str,
 
         batches_done = 0
         segments_processed = already_done
-        for batch_start in range(0, total, req.batch_size):
-            batch_end = min(batch_start + req.batch_size, total)
 
-            # Skip batch if ALL segments already have target field
-            if all(target_field in segments[i] for i in range(batch_start, batch_end)):
-                continue
+        for batch_indices in batches:
+            batch_start = batch_indices[0]
+            batch_end = batch_indices[-1] + 1
+            batch_size_actual = batch_end - batch_start
 
             try:
                 results = llm_batch(
-                    segments, batch_start, req.batch_size, req.context_size,
-                    req.provider, req.model, system_prompt, text_field
+                    segments, batch_start, batch_size_actual, req.context_size,
+                    req.provider, req.model, system_prompt, text_field,
+                    target_field=target_field
                 )
                 newly_done = 0
                 for i, result_text in enumerate(results):
@@ -220,12 +248,57 @@ def llm_stream(file_id: str, req: LLMBatchRequest, system_prompt: str,
                     json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
                 )
             except Exception as exc:
-                batches_done += 1
-                yield json.dumps({
-                    "event": "error",
-                    "batch_start": batch_start,
-                    "message": str(exc),
-                }) + "\n"
+                retries = 2
+                success = False
+                for attempt in range(1, retries + 1):
+                    yield json.dumps({
+                        "event": "retry",
+                        "batch_start": batch_start,
+                        "attempt": attempt,
+                        "message": str(exc),
+                    }) + "\n"
+                    try:
+                        results = llm_batch(
+                            segments, batch_start, req.batch_size, req.context_size,
+                            req.provider, req.model, system_prompt, text_field,
+                            target_field=target_field
+                        )
+                        newly_done = 0
+                        for i, result_text in enumerate(results):
+                            idx = batch_start + i
+                            if result_text and target_field not in segments[idx]:
+                                segments[idx][target_field] = result_text
+                                newly_done += 1
+                        segments_processed += newly_done
+                        batches_done += 1
+                        manifest_path.write_text(
+                            json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
+                        )
+                        success = True
+                        break
+                    except Exception as retry_exc:
+                        exc = retry_exc
+
+                if not success:
+                    # Save progress and stop — LLM is down, no point continuing
+                    manifest_path.write_text(
+                        json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
+                    )
+                    yield json.dumps({
+                        "event": "error",
+                        "batch_start": batch_start,
+                        "message": str(exc),
+                        "stopping": True,
+                    }) + "\n"
+                    yield json.dumps({
+                        "event": "stopped",
+                        "done": segments_processed,
+                        "total": total,
+                        "percent": round(segments_processed / total * 100, 1),
+                        "elapsed_sec": round(time.time() - t0, 1),
+                        "message": "LLM unavailable — progress saved, restart to resume",
+                    }) + "\n"
+                    return
 
         manifest_path.write_text(
             json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
