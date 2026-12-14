@@ -1,7 +1,7 @@
-# Magical Oak — tmux dev session
+# Magic Oak — tmux dev session
 # Креира tmux сесију са 4 панела: python-service, api-service, frontend, misc
 
-SESSION_GENERAL="magical-oak"
+SESSION_GENERAL="magic-oak"
 AGENT="claude"
 AGENT_COMMAND="$AGENT --dangerously-skip-permissions -r"
 SESSION="$SESSION_GENERAL-$AGENT"

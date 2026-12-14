@@ -11,11 +11,11 @@ npm run dev
 
 ## Run (Docker)
 ```bash
-docker build -t magical-oak-api .
+docker build -t magic-oak-api .
 docker run -p 8101:8101 \
   -e PY_WS_URL=ws://host.docker.internal:8102/ws/transcribe \
   -e OPENAI_API_KEY=your_key \
-  magical-oak-api
+  magic-oak-api
 ```
 
 ## Environment

@@ -1,5 +1,5 @@
 <!-- Synced with commit: 46ca3c3 -->
-# Magical Oak - Architecture
+# Magic Oak - Architecture
 
 ## High-Level Architecture
 The system is split into three services, each in its own Docker image:

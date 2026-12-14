@@ -5,7 +5,7 @@ Usage: uvicorn app.main_viewer:app --port 8102
 
 from fastapi import FastAPI
 
-app = FastAPI(title="Magical Oak Viewer", version="0.1.0")
+app = FastAPI(title="Magic Oak Viewer", version="0.1.0")
 
 from app.core.viewer_routes import router as viewer_router
 app.include_router(viewer_router)

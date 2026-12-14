@@ -315,7 +315,7 @@ app.get("/docs", swaggerUI({ url: "/openapi" }));
 app.doc("/openapi", {
   openapi: "3.0.0",
   info: {
-    title: "Magical Oak API",
+    title: "Magic Oak API",
     version: "0.1.0",
   },
 });
@@ -325,4 +325,4 @@ app.get("/health", (c) => c.json({ status: "ok" }));
 const server = serve({ fetch: app.fetch, port: config.port });
 injectWebSocket(server);
 
-console.log(`Magical Oak API listening on :${config.port}`);
+console.log(`Magic Oak API listening on :${config.port}`);

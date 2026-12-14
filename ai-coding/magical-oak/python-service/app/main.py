@@ -21,7 +21,7 @@ from app.full.whisper_engine import WhisperEngine, WHISPER_MODELS
 from app.full.diarizer import Diarizer
 from app.full.listen import ListenManager
 
-logger = logging.getLogger("magical-oak")
+logger = logging.getLogger("magic-oak")
 
 try:
     import sounddevice as sd

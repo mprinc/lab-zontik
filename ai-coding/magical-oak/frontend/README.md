@@ -11,8 +11,8 @@ npm run dev
 
 ## Run (Docker)
 ```bash
-docker build -t magical-oak-frontend .
-docker run -p 8104:80 magical-oak-frontend
+docker build -t magic-oak-frontend .
+docker run -p 8104:80 magic-oak-frontend
 ```
 
 ## Environment

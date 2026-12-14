@@ -15,7 +15,7 @@ try:
 except Exception:
     WhisperModel = None
 
-logger = logging.getLogger("magical-oak.whisper")
+logger = logging.getLogger("magic-oak.whisper")
 
 WHISPER_MODELS = {
     "tiny": {"params": "39M", "size_mb": 75, "relative_speed": 32, "english_only": "tiny.en", "note": "Fastest, lowest accuracy. Good for quick tests."},

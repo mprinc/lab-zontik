@@ -1,5 +1,5 @@
 <!-- Synced with commit: 46ca3c3 -->
-# Magical Oak
+# Magic Oak
 
 Real-time, bidirectional speech translation for macOS with two concurrent audio streams. Also includes an offline **Transcription Viewer** for reviewing, normalizing, and annotating audio recordings.
 
@@ -48,19 +48,19 @@ source scripts/dev/tmux-viewer.sh   # ports 8112 (backend) + 8113 (frontend)
 ## Quick Start (Docker)
 ```bash
 # Build
-cd python-service && docker build -t magical-oak-whisper .
-cd ../api-service && docker build -t magical-oak-api .
-cd ../frontend && docker build -t magical-oak-frontend .
+cd python-service && docker build -t magic-oak-whisper .
+cd ../api-service && docker build -t magic-oak-api .
+cd ../frontend && docker build -t magic-oak-frontend .
 
 # Run
-docker run -p 8102:8102 magical-oak-whisper
+docker run -p 8102:8102 magic-oak-whisper
 
 docker run -p 8101:8101 \
   -e PY_WS_URL=ws://host.docker.internal:8102/ws/transcribe \
   -e OPENAI_API_KEY=your_key \
-  magical-oak-api
+  magic-oak-api
 
-docker run -p 8104:80 magical-oak-frontend
+docker run -p 8104:80 magic-oak-frontend
 ```
 
 ## Features

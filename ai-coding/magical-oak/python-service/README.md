@@ -27,13 +27,13 @@ create and set `HF_TOKEN` in your shell before building/running.
 # set token in env
 export HF_TOKEN=<your_huggingface_token_here>
 # build and run
-docker build -t magical-oak-whisper .
+docker build -t magic-oak-whisper .
 docker run -p 8102:8102 \
   -e WHISPER_MODEL=small \
   -e WHISPER_DEVICE=cpu \
   -e WHISPER_COMPUTE=int8 \
   -e DIARIZATION=0 \
-  magical-oak-whisper
+  magic-oak-whisper
 ```
 
 ## Environment

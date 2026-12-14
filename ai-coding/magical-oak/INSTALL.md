@@ -53,8 +53,8 @@ Use this if you want the most reliable native-deps setup.
 
 ### 1) Create env
 ```bash
-conda create -n magical-oak python=3.13.11 ffmpeg=6.* pkg-config portaudio -c conda-forge
-conda activate magical-oak
+conda create -n magic-oak python=3.13.11 ffmpeg=6.* pkg-config portaudio -c conda-forge
+conda activate magic-oak
 ```
 
 ### 2) Install deps

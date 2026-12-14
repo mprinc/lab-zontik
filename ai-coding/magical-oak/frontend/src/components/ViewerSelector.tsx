@@ -38,7 +38,7 @@ export function ViewerSelector() {
     <div className="viewer-selector">
       <header className="app__header">
         <div>
-          <p className="app__eyebrow">Magical Oak</p>
+          <p className="app__eyebrow">Magic Oak</p>
           <h1>Transcription Viewer</h1>
         </div>
       </header>

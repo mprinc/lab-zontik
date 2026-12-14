@@ -215,7 +215,7 @@ export function LiveView() {
     <>
       <header className="app__header">
         <div>
-          <p className="app__eyebrow">Magical Oak</p>
+          <p className="app__eyebrow">Magic Oak</p>
           <h1>Live bilingual streams</h1>
         </div>
         <div className="app__controls">

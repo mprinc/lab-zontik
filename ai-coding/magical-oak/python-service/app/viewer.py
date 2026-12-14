@@ -14,7 +14,7 @@ from app.core.models import PrepareRequest, LLMBatchRequest
 from app.full.audio import convert_to_ogg, generate_peaks, get_duration
 from app.full.llm_client import llm_stream, ANNOTATE_SYSTEM_PROMPT, NORMALIZE_SYSTEM_PROMPT
 
-logger = logging.getLogger("magical-oak.viewer")
+logger = logging.getLogger("magic-oak.viewer")
 
 router = APIRouter(prefix="/viewer")
 

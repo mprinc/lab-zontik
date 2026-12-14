@@ -1,7 +1,7 @@
-# Magical Oak — Viewer-only tmux dev session
+# Magic Oak — Viewer-only tmux dev session
 # Покреће само viewer backend + frontend (без Whisper, LLM, API service)
 
-SESSION_GENERAL="magical-oak-viewer"
+SESSION_GENERAL="magic-oak-viewer"
 AGENT="claude"
 AGENT_COMMAND="$AGENT --dangerously-skip-permissions -r"
 SESSION="$SESSION_GENERAL-$AGENT"
